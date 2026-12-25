@@ -37,7 +37,7 @@ for (const composition of comps) {
   });
   const target = "loudnorm=I=-14:TP=-1.5:LRA=11";
   const m = JSON.parse(spawnSync("ffmpeg", ["-hide_banner", "-i", raw, "-vn", "-af", `${target}:print_format=json`, "-f", "null", "-"], { encoding: "utf8" }).stderr.match(/\{[^{}]*\}\s*$/)[0]);
-  const af = `${target}:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true,aresample=48000`;
+  const af = `${target}:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true,aresample=48000,atrim=end=${composition.durationInFrames / composition.fps}`;
   execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-i", raw, "-c:v", "copy", "-af", af, "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", file]);
   rmSync(raw);
   console.log("FERTIG", path.relative(process.cwd(), file), `${Math.round((Date.now() - t0) / 1000)} s`);

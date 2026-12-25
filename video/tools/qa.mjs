@@ -35,7 +35,7 @@ for (const f of files) {
   console.log(f, `${(info.format.size / 1e6).toFixed(1)} MB`);
   check(`${v.width}x${v.height}` === want && v.r_frame_rate === "30/1" && v.pix_fmt === "yuv420p", `Bild ${v.width}x${v.height}, ${v.r_frame_rate} fps, ${v.codec_name} ${v.pix_fmt}`);
   check(Number(v.nb_frames) === secs * 30, `${v.nb_frames} Bilder = ${secs} s`);
-  check(a?.sample_rate === "48000" && a.channels === 2 && Math.abs(a.duration - secs) < 0.1, `Ton ${a?.codec_name} ${a?.sample_rate} Hz stereo, ${Number(a?.duration).toFixed(2)} s`);
+  check(a?.sample_rate === "48000" && a.channels === 2 && Math.abs(a.duration - secs) < 0.05, `Ton ${a?.codec_name} ${a?.sample_rate} Hz stereo, ${Number(a?.duration).toFixed(2)} s`);
   const e = sh("ffmpeg", ["-hide_banner", "-nostats", "-i", p, "-vn", "-af", "ebur128=peak=true:framelog=quiet", "-f", "null", "-"]);
   const I = Number(e.match(/I:\s+(-?[\d.]+) LUFS/)[1]);
   const tp = Number(e.match(/Peak:\s+(-?[\d.]+) dBFS/)[1]);
