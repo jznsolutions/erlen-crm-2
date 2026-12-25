@@ -19,7 +19,7 @@
     { "id": "r1", "at": 0.5, "text": "Du willst mehr als nur einen Job?" },
     { "id": "r2", "at": 4.4, "text": "Dann übernimm Verantwortung und bau deine Fähigkeiten aus." },
     { "id": "r3", "at": 8.6, "text": "Mit Training, Coaching und einem Team, das mit dir wächst." },
-    { "id": "r4", "at": 15.9, "text": "Werde Teil von ERLEN. Jetzt bewerben." }
+    { "id": "r4", "at": 15.9, "text": "Werde Teil von ERLEN. Jetzt bewerben.", "caption": false }
   ],
   "brand": [
     { "id": "b1", "at": 0.7, "text": "Manche warten auf ihre Chance. Andere schaffen sie." },
@@ -32,6 +32,6 @@
   "performance": [
     { "id": "p1", "at": 0.3, "text": "Wie weit willst du kommen?", "caption": false },
     { "id": "p2", "at": 3.2, "text": "Im Vertrieb zählen dein Einsatz, deine Disziplin und dein Wille, besser zu werden." },
-    { "id": "p3", "at": 11.7, "text": "Bewirb dich jetzt bei ERLEN." }
+    { "id": "p3", "at": 11.7, "text": "Bewirb dich jetzt bei ERLEN.", "caption": false }
   ]
 }
