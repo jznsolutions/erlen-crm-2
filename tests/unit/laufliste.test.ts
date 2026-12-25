@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestandskunden, freieEinheiten, imPolygon, infoZeilen, parseEonListe, parseLaufliste, type LaufVertrag, type Punkt } from "@/lib/laufliste";
+import { bestandskunden, freieEinheiten, gruppieren, imPolygon, infoZeilen, parseEonListe, parseLaufliste, type LaufVertrag, type Punkt } from "@/lib/laufliste";
 import { parsePastedTable } from "@/lib/partner-sync";
 
 const CSV = [
@@ -52,6 +52,12 @@ describe("Bestandskunden", () => {
     const a = haus(2, "Kim Neu, Max Muster", ["Neu"]);
     expect(bestandskunden(a)).toEqual([{ nr: 4, name: "Max Muster" }]);
     expect(freieEinheiten(a)).toBe(2);
+  });
+});
+
+describe("Karte", () => {
+  it("fasst nahe Punkte zusammen und verliert keinen", () => {
+    expect(gruppieren([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 5, y: 5 }, { x: 104, y: 0 }, { x: 300, y: 0 }], 20)).toEqual([[0, 2], [1, 3], [4]]);
   });
 });
 

@@ -4,12 +4,12 @@ import type { PerformanceStatus } from "@/lib/metrics";
 export type LaufStatus = "offen" | "nicht_angetroffen" | "erneut" | "kein_interesse" | "kein_potenzial" | "vertrag";
 
 export const LAUF_STATUS: Record<LaufStatus, { label: string; color: string }> = {
-  offen: { label: "Offen", color: "#6ec8ff" },
-  nicht_angetroffen: { label: "Nicht angetroffen", color: "#8f9bb7" },
-  erneut: { label: "Erneut angehen", color: "#fbc94a" },
-  kein_interesse: { label: "Kein Interesse", color: "#ff7b86" },
-  kein_potenzial: { label: "Kein Potenzial", color: "#b08968" },
-  vertrag: { label: "Vertrag", color: "#34e3a0" },
+  offen: { label: "Offen", color: "#12b5ff" },
+  nicht_angetroffen: { label: "Nicht angetroffen", color: "#b06bff" },
+  erneut: { label: "Erneut angehen", color: "#ffc400" },
+  kein_interesse: { label: "Kein Interesse", color: "#ff3355" },
+  kein_potenzial: { label: "Kein Potenzial", color: "#a8b3cf" },
+  vertrag: { label: "Vertrag", color: "#00e58a" },
 };
 
 export type LaufVertrag = {
@@ -94,6 +94,19 @@ export function infoZeilen(a: Belegung): { label: string; value: string }[] {
   if (d["Datum der abgeschlossenen Montage"]) add("Montage", `Erledigt am ${deDate(d["Datum der abgeschlossenen Montage"])}`);
   else if (d["Datum des abgestimmten Montagetermins"]) add("Montage", `Termin am ${deDate(d["Datum des abgestimmten Montagetermins"])}`);
   add("Achtung", d["Adresse Gesperrt"]);
+  return out;
+}
+
+/** Nah beieinander liegende Punkte (Bildschirm-Pixel) zu Gruppen zusammenfassen. Liefert die Positionen im Eingabe-Array. */
+export function gruppieren(pts: { x: number; y: number }[], radius: number): number[][] {
+  const frei = new Set(pts.keys());
+  const out: number[][] = [];
+  for (const i of pts.keys()) {
+    if (!frei.has(i)) continue;
+    const g = [...frei].filter((j) => (pts[i].x - pts[j].x) ** 2 + (pts[i].y - pts[j].y) ** 2 <= radius ** 2);
+    g.forEach((j) => frei.delete(j));
+    out.push(g);
+  }
   return out;
 }
 

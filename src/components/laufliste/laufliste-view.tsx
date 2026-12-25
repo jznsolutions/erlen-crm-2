@@ -95,7 +95,7 @@ export function LauflisteView({ leitung, me, people, tarife, today }: { leitung:
     (a: LaufAdresse) => {
       if (farbe === "status") return LAUF_STATUS[a.status].color;
       const i = people.findIndex((p) => p.id === a.zugewiesen_an);
-      return i < 0 ? "#5b6683" : PERSON_FARBEN[i % PERSON_FARBEN.length];
+      return i < 0 ? "#a8b3cf" : PERSON_FARBEN[i % PERSON_FARBEN.length];
     },
     [farbe, people],
   );
@@ -214,7 +214,7 @@ export function LauflisteView({ leitung, me, people, tarife, today }: { leitung:
               <>
                 <LauflisteMap rows={shown} colorOf={colorOf} selected={markiertIds} drawing={zeichnen} polygon={polygon} onAddPoint={addPoint} onOpen={setOffen} fitKey={`${gebiet}|${person}`} />
                 <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                  {(farbe === "status" ? Object.values(LAUF_STATUS).map((s) => [s.label, s.color]) : [...verteilung.map((v) => [v.name, v.farbe]), ["Nicht verteilt", "#5b6683"]]).map(([l, c]) => (
+                  {(farbe === "status" ? Object.values(LAUF_STATUS).map((s) => [s.label, s.color]) : [...verteilung.map((v) => [v.name, v.farbe]), ["Nicht verteilt", "#a8b3cf"]]).map(([l, c]) => (
                     <li key={l} className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-full" style={{ background: c }} />{l}</li>
                   ))}
                 </ul>
