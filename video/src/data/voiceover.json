@@ -1,0 +1,37 @@
+{
+  "main": [
+    { "id": "s1a", "at": 1.3, "text": "Die meisten Menschen haben Ziele." },
+    { "id": "s1b", "at": 3.9, "text": "Doch nur wenige sind bereit, alles dafür zu geben." },
+    { "id": "s2a", "at": 8.9, "text": "Denn Erfolg entsteht nicht durch Zufall." },
+    { "id": "s2b", "at": 12.0, "text": "Sondern durch Entscheidungen, Disziplin und den Willen, besser zu werden." },
+    { "id": "s3a", "at": 19.8, "text": "Wir sind ERLEN." },
+    { "id": "s3b", "at": 22.2, "text": "Eine Vertriebsagentur mit einer klaren Vision:" },
+    { "id": "s3c", "at": 25.6, "text": "Menschen entwickeln, Chancen schaffen und gemeinsam wachsen." },
+    { "id": "s4a", "at": 34.8, "text": "Bei uns geht es um mehr als Vertrieb." },
+    { "id": "s4b", "at": 38.0, "text": "Es geht darum, Verantwortung zu übernehmen, eigene Fähigkeiten auszubauen und sich neue Perspektiven zu schaffen." },
+    { "id": "s5a", "at": 49.5, "text": "Wir suchen keine Menschen, die einfach nur einen Job wollen." },
+    { "id": "s5b", "at": 53.0, "text": "Wir suchen Menschen, die etwas erreichen möchten." },
+    { "id": "s5c", "at": 56.0, "text": "Menschen mit Ehrgeiz, Charakter und Ambitionen." },
+    { "id": "s6a", "at": 65.3, "text": "ERLEN. Built for More." },
+    { "id": "s6b", "at": 68.2, "text": "Deine nächste Entwicklung beginnt mit deiner Entscheidung." }
+  ],
+  "recruiting": [
+    { "id": "r1", "at": 0.5, "text": "Du willst mehr als nur einen Job?" },
+    { "id": "r2", "at": 4.4, "text": "Dann übernimm Verantwortung und bau deine Fähigkeiten aus." },
+    { "id": "r3", "at": 8.6, "text": "Mit Training, Coaching und einem Team, das mit dir wächst." },
+    { "id": "r4", "at": 15.9, "text": "Werde Teil von ERLEN. Jetzt bewerben.", "caption": false }
+  ],
+  "brand": [
+    { "id": "b1", "at": 0.7, "text": "Manche warten auf ihre Chance. Andere schaffen sie." },
+    { "id": "s3a", "at": 6.0, "text": "Wir sind ERLEN." },
+    { "id": "s3b", "at": 8.2, "text": "Eine Vertriebsagentur mit einer klaren Vision:" },
+    { "id": "s3c", "at": 11.6, "text": "Menschen entwickeln, Chancen schaffen und gemeinsam wachsen." },
+    { "id": "b2", "at": 17.2, "text": "Mit Disziplin. Mit Charakter. Als Team." },
+    { "id": "s6a", "at": 25.2, "text": "ERLEN. Built for More." }
+  ],
+  "performance": [
+    { "id": "p1", "at": 0.3, "text": "Wie weit willst du kommen?", "caption": false },
+    { "id": "p2", "at": 3.2, "text": "Im Vertrieb zählen dein Einsatz, deine Disziplin und dein Wille, besser zu werden." },
+    { "id": "p3", "at": 11.7, "text": "Bewirb dich jetzt bei ERLEN.", "caption": false }
+  ]
+}
