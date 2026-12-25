@@ -8,9 +8,9 @@ export const NAV: NavSection[] = [
     items: [
       { href: "/dashboard", label: "Dashboard", icon: "LayoutDashboard", any: "all" },
       { href: "/leistungen", label: "Leistungen", icon: "TrendingUp", any: ["performance.read.self", "performance.read.team", "performance.read.all", "performance.read.assigned"] },
-      { href: "/leistungen/glasfaser", label: "Glasfaser-Abgleich", icon: "ScanLine", any: "all" },
+      { href: "/laufliste", label: "Laufliste", icon: "MapPinned", any: "all" },
+      { href: "/leistungen/eon-abgleich", label: "E.ON-Abgleich", icon: "ScanLine", any: ["laufliste.manage"] },
       { href: "/leistungen/freigaben", label: "Freigaben", icon: "CheckCheck", any: ["performance.approve"] },
-      { href: "/laufliste", label: "Laufliste", icon: "ScanLine", any: "all" },
       { href: "/ziele", label: "Ziele & Rankings", icon: "Target", any: "all" },
       { href: "/karriere", label: "Karriere & Empfehlen", icon: "Rocket", any: "all" },
       { href: "/academy", label: "ERLEN Academy", icon: "GraduationCap", any: ["training.read", "training.manage"] },

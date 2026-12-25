@@ -16,6 +16,7 @@ export const PERMISSIONS = [
   "performance.create",
   "performance.update",
   "performance.approve",
+  "laufliste.manage",
   "products.manage",
   "products.assign",
   "commissions.manage",

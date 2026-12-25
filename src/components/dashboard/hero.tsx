@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus, ScanLine, Sparkles } from "lucide-react";
+import { Plus, MapPinned, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CountUp } from "@/components/count-up";
 
@@ -52,7 +52,7 @@ export function DashboardHero({
             <div className="mt-5 flex flex-wrap gap-2">
               {uploadHref ? (
                 <Button asChild size="lg">
-                  <Link href={uploadHref}><ScanLine />Verträge hochladen</Link>
+                  <Link href={uploadHref}><MapPinned />Zur Laufliste</Link>
                 </Button>
               ) : null}
               {canCreate ? (

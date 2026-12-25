@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+import { freieEinheiten, imPolygon, infoZeilen, parseEonListe, parseLaufliste, type LaufVertrag, type Punkt } from "@/lib/laufliste";
+import { parsePastedTable } from "@/lib/partner-sync";
+
+const CSV = [
+  "name;HA-ID;Strasse;Hausnummer;Zusatz;PLZ;Ort;Anzahl NE;Anzahl SV;Kategorie;SV-Potenzial;lat;lon",
+  '"Am Beispielgarten 2, 57000 Musterstadt";HA1;Am Beispielgarten;2;a;57000;Musterstadt;3;1;GEE / SV offen;2;50.85;8.01',
+  '"Probeweg 35, 57000 Musterstadt";HA2;Probeweg;35;;57000;Musterstadt;1;0;GEE / Kein SV;1;50,86;8,02',
+].join("\n");
+const vertrag = (nr: number, aktiv = true) => ({ nr, aktiv }) as LaufVertrag;
+
+describe("Laufliste hochladen", () => {
+  it("setzt den Adresszusatz direkt in die Adresse und versteht Dezimalkommas", () => {
+    const r = parseLaufliste(parsePastedTable(CSV));
+    expect(r.map((x) => x.strasse)).toEqual(["Am Beispielgarten 2a", "Probeweg 35"]);
+    expect(r[1]).toMatchObject({ ha_id: "HA2", plz: "57000", ort: "Musterstadt", lat: 50.86, lon: 8.02 });
+    expect(r[0].daten).toMatchObject({ "Anzahl NE": "3", "HA-ID": "HA1" });
+    expect(r[0].daten).not.toHaveProperty("lat");
+  });
+  it("kommt ohne Straßen-Spalten aus und meldet fehlende Koordinaten verständlich", () => {
+    expect(parseLaufliste([["name", "HA-ID", "lat", "lon"], ["Probeweg 1, 57000 Musterstadt", "H", "50", "8"]])[0]).toMatchObject({ strasse: "Probeweg 1", plz: "57000", ort: "Musterstadt" });
+    expect(() => parseLaufliste([["name", "HA-ID"], ["Probeweg 1", "H"]])).toThrow(/Koordinaten/);
+    expect(() => parseLaufliste([["name", "HA-ID", "lat", "lon"], ["Probeweg 1", "H", "", "8"]])).toThrow(/Zeile 2/);
+  });
+});
+
+describe("Angaben an der Tür", () => {
+  it("fasst SV-Angaben zu einer Zeile zusammen, ohne HA-ID und ohne Adresse", () => {
+    const a = { einheiten: 4, sv_vorhanden: 1, laufliste_vertraege: [vertrag(1), vertrag(2, false)], daten: { "GEE liegt vor": "Nein", "MFH-Eigentümername": "Muster", Rabattcode: "ABC", "Rabatt gültig bis": "11/30/2026" } };
+    expect(freieEinheiten(a)).toBe(2);
+    expect(infoZeilen(a)).toEqual([
+      { label: "Potenzial", value: "2 von 4 Einheiten frei · 1 SV vorhanden" },
+      { label: "GEE", value: "Fehlt noch" },
+      { label: "Eigentümer", value: "Muster" },
+      { label: "Rabattcode", value: "ABC (bis 30.11.2026)" },
+    ]);
+  });
+});
+
+describe("Polygon", () => {
+  const form: Punkt[] = [[0, 0], [0, 10], [10, 10], [10, 6], [4, 6], [4, 0]]; // L-Form
+  it("erkennt Punkte auch bei eingebuchteten Gebieten", () => {
+    expect(imPolygon([2, 2], form)).toBe(true);
+    expect(imPolygon([8, 8], form)).toBe(true);
+    expect(imPolygon([8, 2], form)).toBe(false);
+    expect(imPolygon([2, 2], form.slice(0, 2))).toBe(false);
+  });
+});
+
+describe("E.ON-Liste", () => {
+  it("liest die Liste ohne Überschriften und trennt den Ort von der Straße", () => {
+    const zeile = (nr: string, status: string, adresse: string, ort: string) => [nr, "1", "E.ON Highspeed 1000_V2", status, "PP-ES-Test", "0", "1", "0", "0", "0", "0", "0", "BVM", "", adresse, ort];
+    const r = parseEonListe([
+      zeile("FBN-V01", "Aktiv", "57000 Musterstadt Unter dem Muster 15", "Musterstadt"),
+      zeile("FBN-V02", "Abgebrochen", "61348 Bad Homburg Am Weg 3 b ", "Bad Homburg"),
+      zeile("FBN-V02", "Abgebrochen", "61348 Bad Homburg Am Weg 3 b ", "Bad Homburg"),
+      ["Summe", "2"],
+    ]);
+    expect(r).toEqual([
+      { vertragsnr: "FBN-V01", kennung: "PP-ES-Test", produkt: "E.ON Highspeed 1000_V2", status: "Aktiv", plz: "57000", strasse: "Unter dem Muster 15", kunde: "" },
+      { vertragsnr: "FBN-V02", kennung: "PP-ES-Test", produkt: "E.ON Highspeed 1000_V2", status: "Abgebrochen", plz: "61348", strasse: "Am Weg 3 b", kunde: "" },
+    ]);
+  });
+  it("übernimmt Kundennamen, falls die Liste welche mit Überschrift enthält", () => {
+    const r = parseEonListe([["Vertrag", "Vorname", "Nachname", "Status", "Adresse"], ["FBN-1", "Max", "Muster", "Aktiv", "57000 Musterstadt Probeweg 1"]]);
+    expect(r[0].kunde).toBe("Max Muster");
+  });
+});

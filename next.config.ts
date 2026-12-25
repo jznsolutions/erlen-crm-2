@@ -8,8 +8,8 @@ const isDev = process.env.NODE_ENV !== "production";
 const csp = [
   "default-src 'self'",
   // 'wasm-unsafe-eval': nur WebAssembly (kostenlose Texterkennung für Screenshots im Browser)
-  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdnjs.cloudflare.com${isDev ? " 'unsafe-eval'" : ""}`,
-  "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com",
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${isDev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: https://tile.openstreetmap.org ${supabaseUrl}`,
   `media-src 'self' blob: ${supabaseUrl}`,
   `connect-src 'self' ${supabaseUrl}`,

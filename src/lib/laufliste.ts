@@ -1,0 +1,165 @@
+// Laufliste: gemeinsame Typen und reine Hilfsfunktionen (Browser und Server).
+import type { PerformanceStatus } from "@/lib/metrics";
+
+export type LaufStatus = "offen" | "nicht_angetroffen" | "erneut" | "kein_interesse" | "kein_potenzial" | "vertrag";
+
+export const LAUF_STATUS: Record<LaufStatus, { label: string; color: string }> = {
+  offen: { label: "Offen", color: "#6ec8ff" },
+  nicht_angetroffen: { label: "Nicht angetroffen", color: "#8f9bb7" },
+  erneut: { label: "Erneut angehen", color: "#fbc94a" },
+  kein_interesse: { label: "Kein Interesse", color: "#ff7b86" },
+  kein_potenzial: { label: "Kein Potenzial", color: "#b08968" },
+  vertrag: { label: "Vertrag", color: "#34e3a0" },
+};
+
+export type LaufVertrag = {
+  nr: number;
+  aktiv: boolean;
+  verkauft_von: string | null;
+  verkauft_am: string;
+  record_id: string | null;
+  vertragsnummer: string | null;
+  performance_records: { status: PerformanceStatus } | null;
+};
+
+export type LaufAdresse = {
+  id: string;
+  gebiet: string;
+  name: string;
+  strasse: string | null;
+  plz: string | null;
+  ort: string | null;
+  lat: number | null;
+  lon: number | null;
+  einheiten: number;
+  sv_vorhanden: number;
+  daten: Record<string, string>;
+  status: LaufStatus;
+  status_am: string | null;
+  zugewiesen_an: string | null;
+  laufliste_einheiten: { nr: number; vorname: string | null; nachname: string | null }[];
+  laufliste_vertraege: LaufVertrag[];
+};
+
+export const LAUF_COLUMNS =
+  "id, gebiet, name, strasse, plz, ort, lat, lon, einheiten, sv_vorhanden, daten, status, status_am, zugewiesen_an, " +
+  "laufliste_einheiten(nr, vorname, nachname), laufliste_vertraege(nr, aktiv, verkauft_von, verkauft_am, record_id, vertragsnummer, performance_records(status))";
+
+export const aktiveVertraege = (a: Pick<LaufAdresse, "laufliste_vertraege">) => a.laufliste_vertraege.filter((v) => v.aktiv);
+
+/** Freie Einheiten: Wohneinheiten minus vorhandene Kunden (SV) minus eigene Verträge. */
+export function freieEinheiten(a: Pick<LaufAdresse, "einheiten" | "sv_vorhanden" | "laufliste_vertraege">): number {
+  return Math.max(0, a.einheiten - a.sv_vorhanden - aktiveVertraege(a).length);
+}
+
+/** US-Datum aus der Netzbetreiber-Liste (MM/TT/JJJJ) → TT.MM.JJJJ */
+export function deDate(v: string): string {
+  const m = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  return m ? `${m[2].padStart(2, "0")}.${m[1].padStart(2, "0")}.${m[3]}` : v;
+}
+
+/** Zeilen für die Detailansicht: nur, was an der Tür hilft – jede Angabe genau einmal. */
+export function infoZeilen(a: Pick<LaufAdresse, "einheiten" | "sv_vorhanden" | "daten" | "laufliste_vertraege">): { label: string; value: string }[] {
+  const d = a.daten;
+  const out: { label: string; value: string }[] = [];
+  const add = (label: string, value?: string | null) => {
+    if (value) out.push({ label, value });
+  };
+  const sv = a.sv_vorhanden ? ` · ${a.sv_vorhanden} SV vorhanden` : "";
+  add("Potenzial", `${freieEinheiten(a)} von ${a.einheiten} ${a.einheiten === 1 ? "Einheit" : "Einheiten"} frei${sv}`);
+  add("GEE", d["GEE liegt vor"] === "Ja" ? "Liegt vor" : d["GEE liegt vor"] ? "Fehlt noch" : null);
+  add("Eigentümer", d["MFH-Eigentümername"]);
+  add("Schon Kunde", d["Kundennamen mit SV"]);
+  add("Internet", d["Internet direkt Verfügbar"] ? "Sofort verfügbar" : null);
+  add("Rabattcode", d["Rabattcode"] ? d["Rabattcode"] + (d["Rabatt gültig bis"] ? ` (bis ${deDate(d["Rabatt gültig bis"])})` : "") : null);
+  if (d["Datum der abgeschlossenen Montage"]) add("Montage", `Erledigt am ${deDate(d["Datum der abgeschlossenen Montage"])}`);
+  else if (d["Datum des abgestimmten Montagetermins"]) add("Montage", `Termin am ${deDate(d["Datum des abgestimmten Montagetermins"])}`);
+  add("Achtung", d["Adresse Gesperrt"]);
+  return out;
+}
+
+export type Punkt = [lat: number, lon: number];
+
+/** Liegt der Punkt im gezeichneten Gebiet? (Strahlverfahren) */
+export function imPolygon([y, x]: Punkt, poly: Punkt[]): boolean {
+  if (poly.length < 3) return false;
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [yi, xi] = poly[i];
+    const [yj, xj] = poly[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+export type ImportZeile = { ha_id: string; strasse: string; plz: string; ort: string; lat: number; lon: number; daten: Record<string, string> };
+
+const zahl = (v: string | undefined) => {
+  const s = (v ?? "").trim().replace(",", ".");
+  return s === "" ? NaN : Number(s);
+};
+
+/** Hochgeladene Tabelle (erste Zeile = Überschriften) → Adressen. Wirft einen verständlichen Fehler. */
+export function parseLaufliste(table: string[][]): ImportZeile[] {
+  const [rawHead, ...rows] = table;
+  const head = (rawHead ?? []).map((h) => h.replace(/^\uFEFF/, "").trim());
+  const col = (...names: string[]) => head.findIndex((h) => names.includes(h.toLowerCase()));
+  const c = {
+    ha: col("ha-id", "ha id", "haid"), name: col("name", "adresse"), str: col("strasse", "straße"), nr: col("hausnummer", "hausnr", "hnr"),
+    zus: col("zusatz", "adresszusatz", "hausnummerzusatz"), plz: col("plz", "postleitzahl"), ort: col("ort", "stadt"),
+    lat: col("lat", "latitude", "breitengrad"), lon: col("lon", "lng", "longitude", "längengrad"),
+  };
+  if (c.ha < 0 || (c.name < 0 && c.str < 0)) throw new Error("Die Datei passt nicht: Es fehlen die Spalten „HA-ID“ und „Strasse“ oder „name“.");
+  if (c.lat < 0 || c.lon < 0) throw new Error("In der Datei fehlen die Koordinaten (Spalten „lat“ und „lon“). Ohne sie kann die Karte nichts anzeigen.");
+  const get = (r: string[], i: number) => (i >= 0 ? (r[i] ?? "").trim() : "");
+  const out = rows
+    .filter((r) => r.some((v) => v.trim() !== ""))
+    .map((r, i): ImportZeile => {
+      const [vorKomma, nachKomma = ""] = get(r, c.name).split(/,(.*)/s);
+      const plzOrt = nachKomma.trim().match(/^(\d{5})\s*(.*)$/);
+      const strasse = c.str >= 0 && get(r, c.str) ? `${get(r, c.str)} ${get(r, c.nr)}${get(r, c.zus)}`.trim() : vorKomma.trim();
+      const lat = zahl(get(r, c.lat));
+      const lon = zahl(get(r, c.lon));
+      const ha_id = get(r, c.ha);
+      if (!ha_id || !strasse || !Number.isFinite(lat) || !Number.isFinite(lon)) throw new Error(`Zeile ${i + 2}: Adresse, HA-ID oder Koordinaten fehlen.`);
+      const daten = Object.fromEntries(head.map((h, j) => [h, get(r, j)]).filter(([h, v]) => h && v && !["lat", "lon", "name"].includes(h.toLowerCase())));
+      return { ha_id, strasse, plz: get(r, c.plz) || (plzOrt?.[1] ?? ""), ort: get(r, c.ort) || (plzOrt?.[2] ?? ""), lat, lon, daten };
+    });
+  if (!out.length) throw new Error("In der Datei stehen keine Adressen.");
+  return out;
+}
+
+export type EonZeile = { vertragsnr: string; kennung: string; produkt: string; status: string; plz: string; strasse: string; kunde: string };
+
+/**
+ * E.ON-Liste vom Partner lesen. Die Datei hat keine Überschriften, deshalb werden die Spalten
+ * am Inhalt erkannt: FBN-… · PP-… · Status · „57080 Siegen Waldstraße 12“ · Ort.
+ */
+export function parseEonListe(table: string[][]): EonZeile[] {
+  const out: EonZeile[] = [];
+  // Namen stehen nur manchmal in der Liste – dann mit Überschrift (Kunde, Name, Vorname, Nachname).
+  const kopf = table.find((r) => r.some((v) => /^(kunde|kundenname|name|vorname|nachname)$/i.test(v.trim())) && !r.some((v) => /^FBN-?\w+/i.test(v.trim())));
+  const nameSpalten = (kopf ?? []).flatMap((v, i) => (/^(kunde|kundenname|name|vorname|nachname)$/i.test(v.trim()) ? [i] : []));
+  for (const r of table) {
+    const cells = r.map((v) => v.replace(/\s+/g, " ").trim());
+    const vertragsnr = cells.find((v) => /^FBN-?\w+/i.test(v));
+    if (!vertragsnr) continue;
+    const adresse = cells.find((v) => /^\d{5} \S/.test(v)) ?? "";
+    const plz = adresse.slice(0, 5);
+    let strasse = adresse.slice(6);
+    const ort = cells.filter((v) => v && strasse.toLowerCase().startsWith(v.toLowerCase() + " ")).sort((a, b) => b.length - a.length)[0];
+    strasse = ort ? strasse.slice(ort.length + 1) : strasse.replace(/^\S+ /, "");
+    out.push({
+      vertragsnr: vertragsnr.toUpperCase(),
+      kennung: cells.find((v) => /^PP-/i.test(v)) ?? "",
+      produkt: cells.find((v) => /highspeed|glasfaser|e\.?on/i.test(v)) ?? "",
+      status: cells.find((v) => /^(in)?aktiv|abgebroch|storn|abgelehn|widerr|gek(ü|ue)nd|bearbeitung|offen|bestätigt|geschaltet|neu$/i.test(v)) ?? "",
+      plz,
+      strasse: strasse.trim(),
+      kunde: nameSpalten.map((i) => cells[i]).filter(Boolean).join(" "),
+    });
+  }
+  return [...new Map(out.map((z) => [z.vertragsnr, z])).values()];
+}
+
+export type EonAktion = "bestaetigt" | "storniert" | "unveraendert" | "offen" | "altbestand" | "abweichung" | "nicht_gemeldet" | "fehler";

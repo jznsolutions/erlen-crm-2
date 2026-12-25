@@ -48,3 +48,6 @@ export function filtersToQuery(f: Partial<PerformanceFilters>): string {
   if (f.role) q.set("rolle", f.role);
   return q.toString();
 }
+
+/** Verträge aus der Laufliste bestätigt der E.ON-Abgleich, nicht die Freigabe von Hand. */
+export const OHNE_LAUFLISTE = 'external_ref.is.null,external_ref.not.like."LL:*"';

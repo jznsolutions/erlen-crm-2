@@ -360,3 +360,13 @@
 .prose-erlen strong { font-weight: 600; }
 .prose-erlen a { color: var(--info); text-decoration: underline; }
 .prose-erlen blockquote { border-left: 3px solid var(--border); padding-left: 1rem; color: var(--muted-foreground); }
+
+/* Laufliste: Karte im dunklen Portal-Design */
+.lauf-map.leaflet-container { background: #0c1222; }
+.lauf-map .leaflet-tile-pane { filter: invert(1) hue-rotate(200deg) saturate(0.55) brightness(0.95) contrast(0.88); }
+[data-drawing="true"] .lauf-map, [data-drawing="true"] .lauf-map .leaflet-interactive { cursor: crosshair; }
+.lauf-map .leaflet-bar { border: 1px solid #ffffff1a; border-radius: 0.75rem; overflow: hidden; }
+.lauf-map.leaflet-container .leaflet-bar a { background: #0f1629; color: var(--foreground); border-color: #ffffff1a; }
+.lauf-map .leaflet-bar a:hover { background: #1a2244; }
+.lauf-map.leaflet-container .leaflet-control-attribution { background: #050811b3; color: var(--muted-foreground); font: 11px var(--font-sans); }
+.lauf-map .leaflet-control-attribution a { color: var(--muted-foreground); }

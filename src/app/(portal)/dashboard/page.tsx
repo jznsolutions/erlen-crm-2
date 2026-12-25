@@ -1,3 +1,4 @@
+import { OHNE_LAUFLISTE } from "@/lib/performance-filters";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Megaphone } from "lucide-react";
@@ -143,7 +144,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         canCreate={user.permissions.has("performance.create")}
         streak={streak}
         areaSwitch={canPerf && areas.length ? <AreaSwitch areas={areas} current={area} /> : null}
-        uploadHref={area?.key === "glasfaser" ? "/leistungen/glasfaser" : null}
+        uploadHref={area?.key === "glasfaser" ? "/laufliste" : null}
       />
 
       {pendingUpdates ? (
@@ -223,7 +224,7 @@ type Range = { from: string; to: string };
 
 async function AgencyDashboard({ money, rows, today, chart, products, employees, teams, targets, periodFilter }: { rows: Rows; today: string; chart: Range; products: Awaited<ReturnType<typeof getProducts>>; employees: Employees; teams: { id: string; name: string }[]; targets: (TargetProgress & { user_id: string | null })[]; periodFilter: React.ReactNode; money: MoneyKpis }) {
   const supabase = await createClient();
-  const { count } = await supabase.from("performance_records").select("id", { count: "exact", head: true }).eq("status", "eingereicht");
+  const { count } = await supabase.from("performance_records").select("id", { count: "exact", head: true }).eq("status", "eingereicht").or(OHNE_LAUFLISTE);
   const month = filterRows(rows, startOfMonth(today), today);
   const withRows = new Set(rows.map((r) => r.user_id));
   const sellers = employees.filter((e) => e.status === "aktiv" && (withRows.has(e.id) || e.role_key === "vertriebspartner"));

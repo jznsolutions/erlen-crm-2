@@ -497,14 +497,14 @@ isOneToOne: true
                   ]
                 },"employee_details": {
                   Row: {
-                    "entry_date": string | null,"partner_seller_id": string | null,"partner_status": Database["public"]['Enums']["partner_status"],"phone": string | null,"recruited_by": string | null,"sales_region": string | null,"sales_start_date": string | null,"updated_at": string,"user_id": string
+                    "eon_kennung": string | null,"entry_date": string | null,"partner_seller_id": string | null,"partner_status": Database["public"]['Enums']["partner_status"],"phone": string | null,"recruited_by": string | null,"sales_region": string | null,"sales_start_date": string | null,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "entry_date"?: string | null,"partner_seller_id"?: string | null,"partner_status"?: Database["public"]['Enums']["partner_status"],"phone"?: string | null,"recruited_by"?: string | null,"sales_region"?: string | null,"sales_start_date"?: string | null,"updated_at"?: string,"user_id": string
+                    "eon_kennung"?: string | null,"entry_date"?: string | null,"partner_seller_id"?: string | null,"partner_status"?: Database["public"]['Enums']["partner_status"],"phone"?: string | null,"recruited_by"?: string | null,"sales_region"?: string | null,"sales_start_date"?: string | null,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "entry_date"?: string | null,"partner_seller_id"?: string | null,"partner_status"?: Database["public"]['Enums']["partner_status"],"phone"?: string | null,"recruited_by"?: string | null,"sales_region"?: string | null,"sales_start_date"?: string | null,"updated_at"?: string,"user_id"?: string
+                    "eon_kennung"?: string | null,"entry_date"?: string | null,"partner_seller_id"?: string | null,"partner_status"?: Database["public"]['Enums']["partner_status"],"phone"?: string | null,"recruited_by"?: string | null,"sales_region"?: string | null,"sales_start_date"?: string | null,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -614,6 +614,93 @@ isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     }
+                  ]
+                },"laufliste_adressen": {
+                  Row: {
+                    "adress_key": string | null,"daten": Json,"einheiten": number,"gebiet": string,"ha_id": string,"id": string,"lat": number | null,"lon": number | null,"name": string,"ort": string | null,"plz": string | null,"status": string,"status_am": string | null,"status_von": string | null,"strasse": string | null,"sv_vorhanden": number,"zugewiesen_am": string | null,"zugewiesen_an": string | null,"zugewiesen_von": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "adress_key"?: string | null,"daten"?: Json,"einheiten"?: number,"gebiet": string,"ha_id": string,"id"?: string,"lat"?: number | null,"lon"?: number | null,"name": string,"ort"?: string | null,"plz"?: string | null,"status"?: string,"status_am"?: string | null,"status_von"?: string | null,"strasse"?: string | null,"sv_vorhanden"?: number,"zugewiesen_am"?: string | null,"zugewiesen_an"?: string | null,"zugewiesen_von"?: string | null
+                  }
+                  Update: {
+                    "adress_key"?: string | null,"daten"?: Json,"einheiten"?: number,"gebiet"?: string,"ha_id"?: string,"id"?: string,"lat"?: number | null,"lon"?: number | null,"name"?: string,"ort"?: string | null,"plz"?: string | null,"status"?: string,"status_am"?: string | null,"status_von"?: string | null,"strasse"?: string | null,"sv_vorhanden"?: number,"zugewiesen_am"?: string | null,"zugewiesen_an"?: string | null,"zugewiesen_von"?: string | null
+                  }
+                  Relationships: [
+                    {
+                      foreignKeyName: "laufliste_adressen_zugewiesen_an_fkey"
+                      columns: ["zugewiesen_an"]
+                      isOneToOne: false
+                      referencedRelation: "profiles"
+                      referencedColumns: ["id"]
+                    }
+                  ]
+                },"laufliste_einheiten": {
+                  Row: {
+                    "adresse_id": string,"geaendert_am": string,"geaendert_von": string | null,"nachname": string | null,"nr": number,"vorname": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "adresse_id": string,"geaendert_am"?: string,"geaendert_von"?: string | null,"nachname"?: string | null,"nr": number,"vorname"?: string | null
+                  }
+                  Update: {
+                    "adresse_id"?: string,"geaendert_am"?: string,"geaendert_von"?: string | null,"nachname"?: string | null,"nr"?: number,"vorname"?: string | null
+                  }
+                  Relationships: [
+                    {
+                      foreignKeyName: "laufliste_einheiten_adresse_id_fkey"
+                      columns: ["adresse_id"]
+                      isOneToOne: false
+                      referencedRelation: "laufliste_adressen"
+                      referencedColumns: ["id"]
+                    }
+                  ]
+                },"laufliste_rohdaten": {
+                  Row: {
+                    "adresse_id": string,"daten": Json
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "adresse_id": string,"daten"?: Json
+                  }
+                  Update: {
+                    "adresse_id"?: string,"daten"?: Json
+                  }
+                  Relationships: [
+                    {
+                      foreignKeyName: "laufliste_rohdaten_adresse_id_fkey"
+                      columns: ["adresse_id"]
+                      isOneToOne: true
+                      referencedRelation: "laufliste_adressen"
+                      referencedColumns: ["id"]
+                    }
+                  ]
+                },"laufliste_vertraege": {
+                  Row: {
+                    "adresse_id": string,"aktiv": boolean,"created_at": string,"id": string,"nr": number,"record_id": string | null,"verkauft_am": string,"verkauft_von": string | null,"vertragsnummer": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "adresse_id": string,"aktiv"?: boolean,"created_at"?: string,"id"?: string,"nr": number,"record_id"?: string | null,"verkauft_am": string,"verkauft_von"?: string | null,"vertragsnummer"?: string | null
+                  }
+                  Update: {
+                    "adresse_id"?: string,"aktiv"?: boolean,"created_at"?: string,"id"?: string,"nr"?: number,"record_id"?: string | null,"verkauft_am"?: string,"verkauft_von"?: string | null,"vertragsnummer"?: string | null
+                  }
+                  Relationships: [
+                    {
+                      foreignKeyName: "laufliste_vertraege_adresse_id_fkey"
+                      columns: ["adresse_id"]
+                      isOneToOne: false
+                      referencedRelation: "laufliste_adressen"
+                      referencedColumns: ["id"]
+                    },
+                    {
+                      foreignKeyName: "laufliste_vertraege_record_id_fkey"
+                      columns: ["record_id"]
+                      isOneToOne: false
+                      referencedRelation: "performance_records"
+                      referencedColumns: ["id"]
+                    }
                   ]
                 },"lesson_progress": {
                   Row: {
@@ -1761,6 +1848,38 @@ isOneToOne: false
 { Args: { "p_rows": Json }; Returns: {
               "action": string,"idx": number,"message": string
             }[]
+                           },
+"eon_abgleich":
+{ Args: { "p_buchen"?: boolean,"p_rows": Json }; Returns: {
+              "aktion": string,"hinweis": string,"idx": number,"kunde": string,"verkaeufer": string
+            }[]
+                           },
+"eon_kennung_setzen":
+{ Args: { "p_kennung": string,"p_user": string }; Returns: undefined
+                           },
+"eon_nachtragen":
+{ Args: { "p_datum": string,"p_product": string,"p_user": string,"p_variant"?: string,"p_vertragsnr": string }; Returns: undefined
+                           },
+"laufliste_import":
+{ Args: { "p_gebiet": string,"p_rows": Json }; Returns: number
+                           },
+"laufliste_namen":
+{ Args: { "p_id": string,"p_namen": Json }; Returns: undefined
+                           },
+"laufliste_schnellmeldung":
+{ Args: { "p_datum"?: string,"p_namen": Json,"p_ort": string,"p_plz": string,"p_product": string,"p_strasse": string,"p_variant"?: string }; Returns: string
+                           },
+"laufliste_status":
+{ Args: { "p_id": string,"p_status": string }; Returns: undefined
+                           },
+"laufliste_vertrag_melden":
+{ Args: { "p_datum"?: string,"p_einheiten": (number)[],"p_id": string,"p_product": string,"p_user"?: string,"p_variant"?: string }; Returns: number
+                           },
+"laufliste_vertrag_zurueck":
+{ Args: { "p_id": string,"p_nr": number }; Returns: undefined
+                           },
+"laufliste_zuweisen":
+{ Args: { "p_ids": (string)[],"p_user": string | null }; Returns: number
                            },
 "glasfaser_upload_apply":
 { Args: { "p_rows": Json }; Returns: {

@@ -1,3 +1,4 @@
+import { OHNE_LAUFLISTE } from "@/lib/performance-filters";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Bell } from "lucide-react";
@@ -32,7 +33,7 @@ export default async function PortalLayout({ children }: { children: React.React
   const [{ count: unread }, pendingApprovals, avatarUrl] = await Promise.all([
     supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),
     user.permissions.has("performance.approve")
-      ? supabase.from("performance_records").select("id", { count: "exact", head: true }).eq("status", "eingereicht").neq("user_id", user.id)
+      ? supabase.from("performance_records").select("id", { count: "exact", head: true }).eq("status", "eingereicht").or(OHNE_LAUFLISTE).neq("user_id", user.id)
       : Promise.resolve({ count: 0 }),
     signedUrl("avatars", user.avatarPath, 3600),
   ]);

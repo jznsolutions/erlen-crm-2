@@ -1,3 +1,4 @@
+import { OHNE_LAUFLISTE } from "@/lib/performance-filters";
 import type { Metadata } from "next";
 import { CheckCheck } from "lucide-react";
 import { requirePermission } from "@/lib/auth";
@@ -20,6 +21,7 @@ export default async function ApprovalsPage() {
       .from("performance_records")
       .select("id, user_id, product_id, occurred_on, quantity, external_ref, note, status, created_at")
       .eq("status", "eingereicht")
+      .or(OHNE_LAUFLISTE)
       .neq("user_id", user.id)
       .order("occurred_on")
       .limit(500),
