@@ -47,9 +47,30 @@ export const LAUF_COLUMNS =
 
 export const aktiveVertraege = (a: Pick<LaufAdresse, "laufliste_vertraege">) => a.laufliste_vertraege.filter((v) => v.aktiv);
 
-/** Freie Einheiten: Wohneinheiten minus vorhandene Kunden (SV) minus eigene Verträge. */
-export function freieEinheiten(a: Pick<LaufAdresse, "einheiten" | "sv_vorhanden" | "laufliste_vertraege">): number {
-  return Math.max(0, a.einheiten - a.sv_vorhanden - aktiveVertraege(a).length);
+type Belegung = Pick<LaufAdresse, "einheiten" | "sv_vorhanden" | "daten" | "laufliste_einheiten" | "laufliste_vertraege">;
+
+/**
+ * Bestandskunden (SV aus der Laufliste): hier nicht klingeln. Sie belegen die hinteren Einheiten ohne eigenen Vertrag.
+ * Steht ein selbst gemeldeter Kunde inzwischen auch in der Liste, zählt er nicht doppelt.
+ */
+export function bestandskunden(a: Belegung): { nr: number; name: string | null }[] {
+  const belegt = new Set(aktiveVertraege(a).map((v) => v.nr));
+  const eigene = a.laufliste_einheiten.filter((e) => belegt.has(e.nr) && e.nachname).map((e) => e.nachname!.toLowerCase());
+  const alle = (a.daten["Kundennamen mit SV"] ?? "").split(/[,;\n]/).map((n) => n.trim()).filter(Boolean);
+  const namen = alle.filter((n) => {
+    const i = eigene.findIndex((e) => n.toLowerCase().split(/\s+/).includes(e));
+    if (i >= 0) eigene.splice(i, 1);
+    return i < 0;
+  });
+  const frei = Array.from({ length: a.einheiten }, (_, i) => a.einheiten - i).filter((nr) => !belegt.has(nr));
+  const nrs = frei.slice(0, Math.max(0, a.sv_vorhanden - (alle.length - namen.length))).reverse();
+  // Mehr Namen als Einheiten: beim letzten zusammenfassen, damit keiner fehlt.
+  return nrs.map((nr, i) => ({ nr, name: (i === nrs.length - 1 ? namen.slice(i).join(", ") : namen[i]) || null }));
+}
+
+/** Freie Einheiten: Wohneinheiten minus Bestandskunden (SV) minus eigene Verträge. */
+export function freieEinheiten(a: Belegung): number {
+  return Math.max(0, a.einheiten - bestandskunden(a).length - aktiveVertraege(a).length);
 }
 
 /** US-Datum aus der Netzbetreiber-Liste (MM/TT/JJJJ) → TT.MM.JJJJ */
@@ -59,17 +80,15 @@ export function deDate(v: string): string {
 }
 
 /** Zeilen für die Detailansicht: nur, was an der Tür hilft – jede Angabe genau einmal. */
-export function infoZeilen(a: Pick<LaufAdresse, "einheiten" | "sv_vorhanden" | "daten" | "laufliste_vertraege">): { label: string; value: string }[] {
+export function infoZeilen(a: Belegung): { label: string; value: string }[] {
   const d = a.daten;
   const out: { label: string; value: string }[] = [];
   const add = (label: string, value?: string | null) => {
     if (value) out.push({ label, value });
   };
-  const sv = a.sv_vorhanden ? ` · ${a.sv_vorhanden} SV vorhanden` : "";
-  add("Potenzial", `${freieEinheiten(a)} von ${a.einheiten} ${a.einheiten === 1 ? "Einheit" : "Einheiten"} frei${sv}`);
+  add("Potenzial", `${freieEinheiten(a)} von ${a.einheiten} ${a.einheiten === 1 ? "Einheit" : "Einheiten"} frei`);
   add("GEE", d["GEE liegt vor"] === "Ja" ? "Liegt vor" : d["GEE liegt vor"] ? "Fehlt noch" : null);
   add("Eigentümer", d["MFH-Eigentümername"]);
-  add("Schon Kunde", d["Kundennamen mit SV"]);
   add("Internet", d["Internet direkt Verfügbar"] ? "Sofort verfügbar" : null);
   add("Rabattcode", d["Rabattcode"] ? d["Rabattcode"] + (d["Rabatt gültig bis"] ? ` (bis ${deDate(d["Rabatt gültig bis"])})` : "") : null);
   if (d["Datum der abgeschlossenen Montage"]) add("Montage", `Erledigt am ${deDate(d["Datum der abgeschlossenen Montage"])}`);

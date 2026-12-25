@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { freieEinheiten, imPolygon, infoZeilen, parseEonListe, parseLaufliste, type LaufVertrag, type Punkt } from "@/lib/laufliste";
+import { bestandskunden, freieEinheiten, imPolygon, infoZeilen, parseEonListe, parseLaufliste, type LaufVertrag, type Punkt } from "@/lib/laufliste";
 import { parsePastedTable } from "@/lib/partner-sync";
 
 const CSV = [
@@ -26,14 +26,32 @@ describe("Laufliste hochladen", () => {
 
 describe("Angaben an der Tür", () => {
   it("fasst SV-Angaben zu einer Zeile zusammen, ohne HA-ID und ohne Adresse", () => {
-    const a = { einheiten: 4, sv_vorhanden: 1, laufliste_vertraege: [vertrag(1), vertrag(2, false)], daten: { "GEE liegt vor": "Nein", "MFH-Eigentümername": "Muster", Rabattcode: "ABC", "Rabatt gültig bis": "11/30/2026" } };
+    const a = { einheiten: 4, sv_vorhanden: 1, laufliste_einheiten: [], laufliste_vertraege: [vertrag(1), vertrag(2, false)], daten: { "GEE liegt vor": "Nein", "MFH-Eigentümername": "Muster", Rabattcode: "ABC", "Rabatt gültig bis": "11/30/2026" } };
     expect(freieEinheiten(a)).toBe(2);
     expect(infoZeilen(a)).toEqual([
-      { label: "Potenzial", value: "2 von 4 Einheiten frei · 1 SV vorhanden" },
+      { label: "Potenzial", value: "2 von 4 Einheiten frei" },
       { label: "GEE", value: "Fehlt noch" },
       { label: "Eigentümer", value: "Muster" },
       { label: "Rabattcode", value: "ABC (bis 30.11.2026)" },
     ]);
+  });
+});
+
+describe("Bestandskunden", () => {
+  const haus = (sv: number, namen: string, eigene: string[] = []) => ({
+    einheiten: 4, sv_vorhanden: sv, daten: { "Kundennamen mit SV": namen } as Record<string, string>,
+    laufliste_einheiten: eigene.map((nachname, i) => ({ nr: i + 1, vorname: "Kim", nachname })), laufliste_vertraege: eigene.map((_, i) => vertrag(i + 1)),
+  });
+  it("nennt jeden Kunden mit SV, fehlende Namen bleiben sichtbar offen", () => {
+    expect(bestandskunden(haus(2, "Max Muster, Eva Beispiel"))).toEqual([{ nr: 3, name: "Max Muster" }, { nr: 4, name: "Eva Beispiel" }]);
+    expect(bestandskunden(haus(2, "Max Muster"))).toEqual([{ nr: 3, name: "Max Muster" }, { nr: 4, name: null }]);
+    expect(bestandskunden(haus(1, "Max Muster, Eva Beispiel"))).toEqual([{ nr: 4, name: "Max Muster, Eva Beispiel" }]);
+    expect(freieEinheiten(haus(2, "Max Muster"))).toBe(2);
+  });
+  it("zählt einen selbst gewonnenen Kunden nicht doppelt, sobald er in der neuen Liste steht", () => {
+    const a = haus(2, "Kim Neu, Max Muster", ["Neu"]);
+    expect(bestandskunden(a)).toEqual([{ nr: 4, name: "Max Muster" }]);
+    expect(freieEinheiten(a)).toBe(2);
   });
 });
 

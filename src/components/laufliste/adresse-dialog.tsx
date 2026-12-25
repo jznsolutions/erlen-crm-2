@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import { CheckCircle2, FileSignature, Loader2, MapPin, Save, Undo2 } from "lucide-react";
+import { BellOff, CheckCircle2, FileSignature, Loader2, MapPin, Save, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -8,7 +8,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/input";
 import { Alert } from "@/components/ui/misc";
 import { formatDate } from "@/lib/format";
-import { aktiveVertraege, infoZeilen, LAUF_STATUS, type LaufAdresse, type LaufStatus, type LaufVertrag } from "@/lib/laufliste";
+import { aktiveVertraege, bestandskunden, infoZeilen, LAUF_STATUS, type LaufAdresse, type LaufStatus, type LaufVertrag } from "@/lib/laufliste";
 import type { Tarif, Verkaeufer } from "@/lib/laufliste-queries";
 import type { ActionResult } from "@/lib/actions";
 import { saveNamen, setStatus, vertragMelden, vertragZurueck, zuweisen } from "@/app/(portal)/laufliste/actions";
@@ -25,7 +25,8 @@ function VertragBadge({ v }: { v: LaufVertrag }) {
 export function AdresseDialog({ a, leitung, me, people, tarife, today, onClose, onChanged }: {
   a: LaufAdresse; leitung: boolean; me: string; people: Verkaeufer[]; tarife: Tarif[]; today: string; onClose: () => void; onChanged: () => Promise<void>;
 }) {
-  const nrs = Array.from({ length: a.einheiten }, (_, i) => i + 1);
+  const bestand = bestandskunden(a);
+  const nrs = Array.from({ length: a.einheiten }, (_, i) => i + 1).filter((nr) => !bestand.some((b) => b.nr === nr));
   const gespeichert = (nr: number) => {
     const e = a.laufliste_einheiten.find((x) => x.nr === nr);
     return { vorname: e?.vorname ?? "", nachname: e?.nachname ?? "" };
@@ -90,8 +91,21 @@ export function AdresseDialog({ a, leitung, me, people, tarife, today, onClose, 
             ))}
           </dl>
 
+          {bestand.length ? (
+            <section className="space-y-2 rounded-xl border border-danger/25 bg-danger-soft p-3" data-testid="lauf-bestand">
+              <h3 className="flex items-center gap-2 text-sm font-semibold"><BellOff className="size-4 shrink-0 text-danger" />Hier nicht klingeln – schon Kunde</h3>
+              <ul className="space-y-2">
+                {bestand.map((b) => (
+                  <li key={b.nr} className="text-sm font-medium">
+                    {b.name ?? <Input value={wert(b.nr).nachname} onChange={(e) => setNamen({ ...namen, [b.nr]: { ...wert(b.nr), nachname: e.target.value } })} placeholder="Name fehlt – hier nachtragen" maxLength={80} autoComplete="off" aria-label="Name des Bestandskunden" />}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
           <section className="space-y-2">
-            <h3 className="text-sm font-semibold">{a.einheiten === 1 ? "Kunde" : `Wohneinheiten (${a.einheiten})`}</h3>
+            {nrs.length ? <h3 className="text-sm font-semibold">{a.einheiten === 1 ? "Kunde" : bestand.length ? `Weitere Wohneinheiten (${nrs.length})` : `Wohneinheiten (${a.einheiten})`}</h3> : null}
             <ul className="space-y-2">
               {nrs.map((nr) => {
                 const v = vertraege.get(nr);
