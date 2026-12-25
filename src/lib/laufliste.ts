@@ -8,7 +8,7 @@ export const LAUF_STATUS: Record<LaufStatus, { label: string; color: string }> =
   nicht_angetroffen: { label: "Nicht angetroffen", color: "#b06bff" },
   erneut: { label: "Erneut angehen", color: "#ffc400" },
   kein_interesse: { label: "Kein Interesse", color: "#ff3355" },
-  kein_potenzial: { label: "Kein Potenzial", color: "#a8b3cf" },
+  kein_potenzial: { label: "Kein Potenzial", color: "#7c8aa8" },
   vertrag: { label: "Vertrag", color: "#00e58a" },
 };
 
@@ -22,6 +22,11 @@ export type LaufVertrag = {
   performance_records: { status: PerformanceStatus } | null;
 };
 
+export type LaufEinheit = { nr: number; vorname: string | null; nachname: string | null; status?: Exclude<LaufStatus, "vertrag"> };
+/** nr leer = ganzes Haus */
+export type LaufTermin = { id: string; nr: number | null; beginn: string; notiz: string | null; erinnern_min: number; status: "geplant" | "erledigt" | "abgesagt" };
+export type LaufNotiz = { id: string; nr: number | null; text: string; autor: string | null; autor_name: string; erstellt_am: string };
+
 export type LaufAdresse = {
   id: string;
   gebiet: string;
@@ -34,16 +39,20 @@ export type LaufAdresse = {
   einheiten: number;
   sv_vorhanden: number;
   daten: Record<string, string>;
-  status: LaufStatus;
-  status_am: string | null;
   zugewiesen_an: string | null;
-  laufliste_einheiten: { nr: number; vorname: string | null; nachname: string | null }[];
+  laufliste_einheiten: LaufEinheit[];
   laufliste_vertraege: LaufVertrag[];
+  laufliste_termine: LaufTermin[];
+  laufliste_notizen: LaufNotiz[];
+  /** Status jeder Einheit, die kein Bestandskunde ist (aus den Daten abgeleitet) */
+  stati: LaufStatus[];
+  /** Das Wichtigste davon – für Farbe und Liste */
+  status: LaufStatus;
 };
 
 export const LAUF_COLUMNS =
-  "id, gebiet, name, strasse, plz, ort, lat, lon, einheiten, sv_vorhanden, daten, status, status_am, zugewiesen_an, " +
-  "laufliste_einheiten(nr, vorname, nachname), laufliste_vertraege(nr, aktiv, verkauft_von, verkauft_am, record_id, vertragsnummer, performance_records(status))";
+  "id, gebiet, name, strasse, plz, ort, lat, lon, einheiten, sv_vorhanden, daten, zugewiesen_an, " +
+  "laufliste_einheiten(nr, vorname, nachname, status), laufliste_termine(id, nr, beginn, notiz, erinnern_min, status), laufliste_notizen(id, nr, text, autor, autor_name, erstellt_am), laufliste_vertraege(nr, aktiv, verkauft_von, verkauft_am, record_id, vertragsnummer, performance_records(status))";
 
 export const aktiveVertraege = (a: Pick<LaufAdresse, "laufliste_vertraege">) => a.laufliste_vertraege.filter((v) => v.aktiv);
 
@@ -72,6 +81,39 @@ export function bestandskunden(a: Belegung): { nr: number; name: string | null }
 export function freieEinheiten(a: Belegung): number {
   return Math.max(0, a.einheiten - bestandskunden(a).length - aktiveVertraege(a).length);
 }
+
+export function einheitStatus(a: Belegung, nr: number): LaufStatus {
+  if (aktiveVertraege(a).some((v) => v.nr === nr)) return "vertrag";
+  return a.laufliste_einheiten.find((e) => e.nr === nr)?.status ?? "offen";
+}
+
+/** Was an der Adresse am ehesten zu tun ist, steht vorne. */
+const VORRANG: LaufStatus[] = ["erneut", "nicht_angetroffen", "offen", "vertrag", "kein_interesse", "kein_potenzial"];
+
+/** Rohdaten aus der Datenbank um die abgeleiteten Status ergänzen. */
+export function mitStatus<T extends Belegung>(a: T): T & Pick<LaufAdresse, "stati" | "status"> {
+  const bestand = new Set(bestandskunden(a).map((b) => b.nr));
+  const stati = Array.from({ length: a.einheiten }, (_, i) => i + 1).filter((nr) => !bestand.has(nr)).map((nr) => einheitStatus(a, nr));
+  return { ...a, stati, status: VORRANG.find((s) => stati.includes(s)) ?? "kein_potenzial" };
+}
+
+export const geplanteTermine = (a: Pick<LaufAdresse, "laufliste_termine">) =>
+  a.laufliste_termine.filter((t) => t.status === "geplant").sort((x, y) => x.beginn.localeCompare(y.beginn));
+
+const ZEITRAUM: Record<string, string> = { woche: "Wochenziel", monat: "Monatsziel", zeitraum: "Gesamtziel" };
+
+/** Text nach einer Vertragsmeldung: wie viel fehlt bis zum Tagesziel? */
+export function tageszielText(z: { heute: number; ziel: number | null; gesamt_ist: number | null; gesamt_ziel: number | null; zeitraum: string | null }): { haupt: string; neben: string | null; geschafft: boolean } {
+  const vertraege = (n: number) => `${n} ${n === 1 ? "Vertrag" : "Verträge"}`;
+  const ganz = ZEITRAUM[z.zeitraum ?? ""] ?? "Ziel";
+  const neben = z.gesamt_ziel ? `${ganz}: ${z.gesamt_ist ?? 0} von ${z.gesamt_ziel}` : null;
+  if (z.ziel === null) return { haupt: `${vertraege(z.heute)} heute`, neben, geschafft: false };
+  if (z.gesamt_ziel && (z.gesamt_ist ?? 0) >= z.gesamt_ziel) return { haupt: `${ganz} erreicht!`, neben, geschafft: true };
+  if (z.heute >= z.ziel) return { haupt: z.heute > z.ziel ? `${vertraege(z.heute - z.ziel)} über dem Tagesziel` : "Tagesziel erreicht!", neben, geschafft: true };
+  return { haupt: `Noch ${vertraege(z.ziel - z.heute)} bis zum Tagesziel`, neben, geschafft: false };
+}
+
+export const ERINNERUNG: Record<number, string> = { 15: "15 Minuten vorher", 30: "30 Minuten vorher", 60: "1 Stunde vorher", 120: "2 Stunden vorher", 1440: "1 Tag vorher" };
 
 /** US-Datum aus der Netzbetreiber-Liste (MM/TT/JJJJ) → TT.MM.JJJJ */
 export function deDate(v: string): string {

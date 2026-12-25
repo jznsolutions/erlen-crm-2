@@ -637,18 +637,38 @@ isOneToOne: false
                   ]
                 },"laufliste_einheiten": {
                   Row: {
-                    "adresse_id": string,"geaendert_am": string,"geaendert_von": string | null,"nachname": string | null,"nr": number,"vorname": string | null
+                    "adresse_id": string,"geaendert_am": string,"geaendert_von": string | null,"nachname": string | null,"nr": number,"status": string,"status_am": string | null,"status_von": string | null,"vorname": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "adresse_id": string,"geaendert_am"?: string,"geaendert_von"?: string | null,"nachname"?: string | null,"nr": number,"vorname"?: string | null
+                    "adresse_id": string,"geaendert_am"?: string,"geaendert_von"?: string | null,"nachname"?: string | null,"nr": number,"status"?: string,"status_am"?: string | null,"status_von"?: string | null,"vorname"?: string | null
                   }
                   Update: {
-                    "adresse_id"?: string,"geaendert_am"?: string,"geaendert_von"?: string | null,"nachname"?: string | null,"nr"?: number,"vorname"?: string | null
+                    "adresse_id"?: string,"geaendert_am"?: string,"geaendert_von"?: string | null,"nachname"?: string | null,"nr"?: number,"status"?: string,"status_am"?: string | null,"status_von"?: string | null,"vorname"?: string | null
                   }
                   Relationships: [
                     {
                       foreignKeyName: "laufliste_einheiten_adresse_id_fkey"
+                      columns: ["adresse_id"]
+                      isOneToOne: false
+                      referencedRelation: "laufliste_adressen"
+                      referencedColumns: ["id"]
+                    }
+                  ]
+                },"laufliste_notizen": {
+                  Row: {
+                    "adresse_id": string,"autor": string | null,"autor_name": string,"erstellt_am": string,"id": string,"nr": number | null,"text": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "adresse_id": string,"autor"?: string | null,"autor_name": string,"erstellt_am"?: string,"id"?: string,"nr"?: number | null,"text": string
+                  }
+                  Update: {
+                    "adresse_id"?: string,"autor"?: string | null,"autor_name"?: string,"erstellt_am"?: string,"id"?: string,"nr"?: number | null,"text"?: string
+                  }
+                  Relationships: [
+                    {
+                      foreignKeyName: "laufliste_notizen_adresse_id_fkey"
                       columns: ["adresse_id"]
                       isOneToOne: false
                       referencedRelation: "laufliste_adressen"
@@ -671,6 +691,26 @@ isOneToOne: false
                       foreignKeyName: "laufliste_rohdaten_adresse_id_fkey"
                       columns: ["adresse_id"]
                       isOneToOne: true
+                      referencedRelation: "laufliste_adressen"
+                      referencedColumns: ["id"]
+                    }
+                  ]
+                },"laufliste_termine": {
+                  Row: {
+                    "adresse_id": string,"beginn": string,"erinnern_am": string,"erinnern_min": number,"erinnert_am": string | null,"erstellt_am": string,"erstellt_von": string | null,"id": string,"notiz": string | null,"nr": number | null,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "adresse_id": string,"beginn": string,"erinnern_am": string,"erinnern_min"?: number,"erinnert_am"?: string | null,"erstellt_am"?: string,"erstellt_von"?: string | null,"id"?: string,"notiz"?: string | null,"nr"?: number | null,"status"?: string
+                  }
+                  Update: {
+                    "adresse_id"?: string,"beginn"?: string,"erinnern_am"?: string,"erinnern_min"?: number,"erinnert_am"?: string | null,"erstellt_am"?: string,"erstellt_von"?: string | null,"id"?: string,"notiz"?: string | null,"nr"?: number | null,"status"?: string
+                  }
+                  Relationships: [
+                    {
+                      foreignKeyName: "laufliste_termine_adresse_id_fkey"
+                      columns: ["adresse_id"]
+                      isOneToOne: false
                       referencedRelation: "laufliste_adressen"
                       referencedColumns: ["id"]
                     }
@@ -1870,7 +1910,27 @@ isOneToOne: false
 { Args: { "p_datum"?: string,"p_namen": Json,"p_ort": string,"p_plz": string,"p_product": string,"p_strasse": string,"p_variant"?: string }; Returns: string
                            },
 "laufliste_status":
+{ Args: { "p_einheiten"?: (number)[],"p_id": string,"p_status": string }; Returns: undefined
+                           },
+"laufliste_notiz":
+{ Args: { "p_adresse": string,"p_nr": number | null,"p_text": string }; Returns: string
+                           },
+"laufliste_notiz_loeschen":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
+"laufliste_tagesziel":
+{ Args: { "p_user"?: string }; Returns: {
+              "gesamt_ist": number | null,"gesamt_ziel": number | null,"heute": number,"ziel": number | null,"zeitraum": string | null
+            }[]
+                           },
+"laufliste_termin_speichern":
+{ Args: { "p_adresse": string,"p_erinnern"?: number,"p_id": string | null,"p_notiz"?: string,"p_nr": number | null,"p_tag": string,"p_zeit": string }; Returns: string
+                           },
+"laufliste_termin_status":
 { Args: { "p_id": string,"p_status": string }; Returns: undefined
+                           },
+"laufliste_termin_watch":
+{ Args: never; Returns: number
                            },
 "laufliste_vertrag_melden":
 { Args: { "p_datum"?: string,"p_einheiten": (number)[],"p_id": string,"p_product": string,"p_user"?: string,"p_variant"?: string }; Returns: number

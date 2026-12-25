@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import { BellOff, CheckCircle2, FileSignature, Loader2, MapPin, Save, Undo2 } from "lucide-react";
+import { BellOff, CalendarPlus, CheckCircle2, FileSignature, Loader2, MapPin, Save, StickyNote, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -8,12 +8,15 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/input";
 import { Alert } from "@/components/ui/misc";
 import { formatDate } from "@/lib/format";
-import { aktiveVertraege, bestandskunden, infoZeilen, LAUF_STATUS, type LaufAdresse, type LaufStatus, type LaufVertrag } from "@/lib/laufliste";
+import { aktiveVertraege, bestandskunden, einheitStatus, infoZeilen, LAUF_STATUS, type LaufAdresse, type LaufStatus, type LaufVertrag } from "@/lib/laufliste";
 import type { Tarif, Verkaeufer } from "@/lib/laufliste-queries";
 import type { ActionResult } from "@/lib/actions";
 import { saveNamen, setStatus, vertragMelden, vertragZurueck, zuweisen } from "@/app/(portal)/laufliste/actions";
+import { TermineNotizen, type Formular, type Run } from "./termine-notizen";
+import type { Erfolg } from "./erfolg-dialog";
 import { merkeTarif, startTarif, TarifFelder } from "./tarif-felder";
 
+const STATUS_WAHL: LaufStatus[] = ["offen", "nicht_angetroffen", "erneut", "kein_interesse", "kein_potenzial"];
 const KNOEPFE: Exclude<LaufStatus, "vertrag">[] = ["nicht_angetroffen", "erneut", "kein_interesse", "kein_potenzial", "offen"];
 
 function VertragBadge({ v }: { v: LaufVertrag }) {
@@ -22,8 +25,8 @@ function VertragBadge({ v }: { v: LaufVertrag }) {
   return <Badge variant="info">Gemeldet</Badge>;
 }
 
-export function AdresseDialog({ a, leitung, me, people, tarife, today, onClose, onChanged }: {
-  a: LaufAdresse; leitung: boolean; me: string; people: Verkaeufer[]; tarife: Tarif[]; today: string; onClose: () => void; onChanged: () => Promise<void>;
+export function AdresseDialog({ a, leitung, me, people, tarife, today, onClose, onChanged, onVertrag }: {
+  a: LaufAdresse; leitung: boolean; me: string; people: Verkaeufer[]; tarife: Tarif[]; today: string; onClose: () => void; onChanged: () => Promise<void>; onVertrag: (e: Erfolg) => void;
 }) {
   const bestand = bestandskunden(a);
   const nrs = Array.from({ length: a.einheiten }, (_, i) => i + 1).filter((nr) => !bestand.some((b) => b.nr === nr));
@@ -45,26 +48,35 @@ export function AdresseDialog({ a, leitung, me, people, tarife, today, onClose, 
   const freieNrs = nrs.filter((n) => !vertraege.has(n));
   const melden = a.einheiten === 1 ? freieNrs : auswahl.filter((n) => freieNrs.includes(n));
 
+  const freiSetzbar = nrs.filter((n) => !vertraege.has(n));
+  const nochOffen = freiSetzbar.filter((n) => einheitStatus(a, n) === "offen");
+  const [formular, setFormular] = useState<Formular | null>(null);
+
   // Eingetippte Namen gehen nie verloren: sie werden vor jeder Aktion mitgespeichert.
-  const run = (fn: (() => Promise<ActionResult>) | null, ok: string, close = false) =>
-    start(async () => {
-      setError(null);
-      if (dirty) {
-        const n = await saveNamen(a.id, geaendert);
-        if (!n.ok) return setError(n.error);
-      }
-      const r = fn ? await fn() : ({ ok: true } as ActionResult);
-      if (!r.ok) {
-        setError(r.error);
-        if (dirty) await onChanged();
-        return;
-      }
-      await onChanged();
-      setNamen({});
-      setAuswahl([]);
-      toast.success(ok);
-      if (close) onClose();
-    });
+  const run: Run = (fn, ok, close = false) =>
+    new Promise((fertig) =>
+      start(async () => {
+        setError(null);
+        if (dirty) {
+          const n = await saveNamen(a.id, geaendert);
+          if (!n.ok) {
+            setError(n.error);
+            return fertig(false);
+          }
+        }
+        const r = fn ? await fn() : ({ ok: true } as ActionResult);
+        if (!r.ok) {
+          setError(r.error);
+          if (dirty) await onChanged();
+          return fertig(false);
+        }
+        await onChanged();
+        setNamen({});
+        if (ok) toast.success(ok);
+        fertig(true);
+        if (close) onClose();
+      }),
+    );
 
   const t = tarife.find((x) => x.value === tarif);
   const plzOrt = [a.plz, a.ort].filter(Boolean).join(" ");
@@ -75,9 +87,11 @@ export function AdresseDialog({ a, leitung, me, people, tarife, today, onClose, 
       <DialogContent title={a.strasse ?? a.name} description={plzOrt || undefined} className="p-5" onOpenAutoFocus={(e) => e.preventDefault()}>
         <div className="space-y-5">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge style={{ color: LAUF_STATUS[a.status].color }}>
-              <span aria-hidden className="size-2 rounded-full" style={{ background: LAUF_STATUS[a.status].color }} />{LAUF_STATUS[a.status].label}
-            </Badge>
+            {[...new Set(a.stati)].map((k) => (
+              <Badge key={k} style={{ color: LAUF_STATUS[k].color }}>
+                <span aria-hidden className="size-2 rounded-full" style={{ background: LAUF_STATUS[k].color }} />{a.stati.length > 1 ? `${a.stati.filter((x) => x === k).length}× ` : ""}{LAUF_STATUS[k].label}
+              </Badge>
+            ))}
             {a.daten["EFH/MFH"] ? <Badge>{a.daten["EFH/MFH"] === "MFH" ? "Mehrfamilienhaus" : "Einfamilienhaus"}</Badge> : null}
             <a href={maps} target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 text-xs font-medium text-info hover:underline"><MapPin className="size-3.5" />Route</a>
           </div>
@@ -111,7 +125,7 @@ export function AdresseDialog({ a, leitung, me, people, tarife, today, onClose, 
                 const v = vertraege.get(nr);
                 const eigener = v && (leitung || v.verkauft_von === me);
                 return (
-                  <li key={nr} className="flex items-start gap-2" data-testid="lauf-einheit">
+                  <li key={nr} className={a.einheiten > 1 ? "flex flex-wrap items-start gap-2 rounded-xl border border-white/10 bg-white/[0.02] p-2" : "flex items-start gap-2"} data-testid="lauf-einheit">
                     {a.einheiten > 1 ? <span className="w-5 shrink-0 pt-3 text-center text-xs font-semibold text-muted-foreground tabular">{nr}</span> : null}
                     <div className={a.einheiten > 1 ? "min-w-0 flex-1 space-y-2" : "grid min-w-0 flex-1 grid-cols-2 gap-2"}>
                       {/* Vorname ist erst beim Vertrag nötig – bei vielen Einheiten bleibt die Liste so kurz. */}
@@ -128,22 +142,40 @@ export function AdresseDialog({ a, leitung, me, people, tarife, today, onClose, 
                         ) : null}
                       </span>
                     ) : a.einheiten > 1 ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={auswahl.includes(nr) ? "success" : "secondary"}
-                        aria-pressed={auswahl.includes(nr)}
-                        aria-label={`Vertrag Einheit ${nr}`}
-                        className="shrink-0"
-                        onClick={() => setAuswahl(auswahl.includes(nr) ? auswahl.filter((x) => x !== nr) : [...auswahl, nr])}
-                      >
-                        Vertrag
-                      </Button>
+                      <span className="flex shrink-0">
+                        <Button variant="ghost" size="icon" aria-label={`Termin Einheit ${nr}`} title="Termin" onClick={() => setFormular({ art: "termin", nr })}><CalendarPlus /></Button>
+                        <Button variant="ghost" size="icon" aria-label={`Notiz Einheit ${nr}`} title="Notiz" onClick={() => setFormular({ art: "notiz", nr })}><StickyNote /></Button>
+                      </span>
+                    ) : null}
+                    {a.einheiten > 1 && !v ? (
+                      <span className="relative ml-7 block basis-full">
+                        <span aria-hidden className="absolute left-3 top-1/2 size-2.5 -translate-y-1/2 rounded-full" style={{ background: LAUF_STATUS[auswahl.includes(nr) ? "vertrag" : einheitStatus(a, nr)].color }} />
+                        <Select
+                          className="pl-8"
+                          value={auswahl.includes(nr) ? "vertrag" : einheitStatus(a, nr)}
+                          disabled={pending}
+                          aria-label={`Status Einheit ${nr}`}
+                          onChange={(e) => {
+                            const s = e.target.value as LaufStatus;
+                            if (s === "vertrag") return setAuswahl([...auswahl, nr]);
+                            setAuswahl(auswahl.filter((x) => x !== nr));
+                            if (s !== einheitStatus(a, nr)) void run(() => setStatus(a.id, s, [nr]), `Einheit ${nr}: ${LAUF_STATUS[s].label}`);
+                          }}
+                        >
+                          {STATUS_WAHL.map((k) => <option key={k} value={k}>{LAUF_STATUS[k].label}</option>)}
+                          {tarife.length ? <option value="vertrag">Vertrag melden …</option> : null}
+                        </Select>
+                      </span>
                     ) : null}
                   </li>
                 );
               })}
             </ul>
+            {a.einheiten > 1 && nochOffen.length > 1 ? (
+              <Button variant="secondary" size="sm" disabled={pending} onClick={() => run(() => setStatus(a.id, "nicht_angetroffen", nochOffen), `${nochOffen.length} Einheiten: Nicht angetroffen`)}>
+                <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: LAUF_STATUS.nicht_angetroffen.color }} />Alle {nochOffen.length} offenen: nicht angetroffen
+              </Button>
+            ) : null}
             {dirty ? <Button variant="secondary" size="sm" disabled={pending} onClick={() => run(null, "Namen gespeichert")}><Save />Namen speichern</Button> : null}
           </section>
 
@@ -168,11 +200,12 @@ export function AdresseDialog({ a, leitung, me, people, tarife, today, onClose, 
                   const fehlt = melden.find((n) => !wert(n).vorname.trim() || !wert(n).nachname.trim());
                   if (fehlt) return setError(`Bitte Vor- und Nachname des Kunden eintragen${a.einheiten > 1 ? ` (Einheit ${fehlt})` : ""}.`);
                   merkeTarif(t.value);
-                  run(
+                  const wer = leitung ? verkaeufer : me;
+                  void run(
                     () => vertragMelden({ id: a.id, einheiten: melden, product: t.product, variant: t.variant, datum, user: leitung ? verkaeufer : null }),
-                    melden.length === 1 ? "Vertrag gemeldet – stark!" : `${melden.length} Verträge gemeldet – stark!`,
+                    null,
                     true,
-                  );
+                  ).then((geklappt) => geklappt && onVertrag({ anzahl: melden.length, user: wer, name: wer === me ? null : people.find((p) => p.id === wer)?.name ?? null }));
                 }}
               >
                 {pending ? <Loader2 className="animate-spin" /> : <FileSignature />}{melden.length === 1 ? "Vertrag melden" : `${melden.length} Verträge melden`}
@@ -180,23 +213,26 @@ export function AdresseDialog({ a, leitung, me, people, tarife, today, onClose, 
             </section>
           ) : null}
 
-          {vertraege.size === 0 ? (
+          {a.einheiten === 1 && freiSetzbar.length ? (
             <section className="space-y-2">
               <h3 className="text-sm font-semibold">Kein Vertrag?</h3>
               <div className="grid grid-cols-2 gap-2">
                 {KNOEPFE.filter((k) => k !== "offen" || a.status !== "offen").map((k) => (
-                  <Button key={k} variant="secondary" disabled={pending} aria-pressed={a.status === k} className={a.status === k ? "border-white/40 bg-white/[0.12]" : ""} onClick={() => run(() => setStatus(a.id, k), `${LAUF_STATUS[k].label} gespeichert`, true)}>
+                  <Button key={k} variant="secondary" disabled={pending} aria-pressed={a.status === k} className={a.status === k ? "border-white/40 bg-white/[0.12]" : ""} onClick={() => run(() => setStatus(a.id, k, freiSetzbar), `${LAUF_STATUS[k].label} gespeichert`, true)}>
                     <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: LAUF_STATUS[k].color }} />{k === "offen" ? "Zurück auf offen" : LAUF_STATUS[k].label}
                   </Button>
                 ))}
               </div>
             </section>
-          ) : (
+          ) : null}
+          {vertraege.size ? (
             <p className="text-xs text-muted-foreground">
               {[...vertraege.values()].map((v) => `${a.einheiten > 1 ? `Einheit ${v.nr}: ` : ""}verkauft am ${formatDate(v.verkauft_am)}${v.vertragsnummer ? ` · ${v.vertragsnummer}` : ""}`).join(" · ")}
               {[...vertraege.values()].some((v) => v.performance_records?.status === "eingereicht") ? " – zählt im Ranking, Provision nach der E.ON-Bestätigung." : ""}
             </p>
-          )}
+          ) : null}
+
+          <TermineNotizen a={a} nrs={nrs} leitung={leitung} me={me} formular={formular} setFormular={setFormular} pending={pending} run={run} />
 
           {error ? <Alert tone="danger">{error}</Alert> : null}
 

@@ -18,6 +18,8 @@ async function handle(request: NextRequest) {
   }
   try {
     const sent = await sendDueReminders();
+    // Laufliste: Erinnerungen an Termine bei Kunden (vor der Push-Zustellung)
+    const laufliste = await createAdminClient().rpc("laufliste_termin_watch").then((r) => (r.error ? 0 : (r.data ?? 0)));
     // Wettbewerbe: Platzierungen prüfen und bei Änderungen benachrichtigen (vor der Push-Zustellung)
     const admin = createAdminClient();
     const competition = await admin.rpc("competition_watch").then((r) => (r.error ? 0 : (r.data ?? 0)));
@@ -40,7 +42,7 @@ async function handle(request: NextRequest) {
       console.error("[cron] push", (e as Error).message);
       return 0;
     });
-    return NextResponse.json({ ok: true, reminders: sent, competition, documents, career, badges, weekly, report, pushed });
+    return NextResponse.json({ ok: true, reminders: sent, laufliste, competition, documents, career, badges, weekly, report, pushed });
   } catch (e) {
     console.error("[cron]", (e as Error).message);
     return NextResponse.json({ ok: false }, { status: 500 });

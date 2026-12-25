@@ -38,12 +38,12 @@ export async function zuweisen(ids: string[], userId: string | null): Promise<Ac
   return error ? fromDbError(error) : { ok: true, data: { anzahl: data } };
 }
 
-export async function setStatus(id: string, status: string): Promise<ActionResult> {
+export async function setStatus(id: string, status: string, einheiten: number[]): Promise<ActionResult> {
   await requireUser();
-  const p = z.object({ id: uuid, status: z.enum(["offen", "nicht_angetroffen", "erneut", "kein_interesse", "kein_potenzial"]) }).safeParse({ id, status });
+  const p = z.object({ id: uuid, status: z.enum(["offen", "nicht_angetroffen", "erneut", "kein_interesse", "kein_potenzial"]), einheiten: z.array(z.number().int().min(1).max(200)).min(1).max(200) }).safeParse({ id, status, einheiten });
   if (!p.success) return { ok: false, error: "Ungültiger Status." };
   const supabase = await createClient();
-  const { error } = await supabase.rpc("laufliste_status", { p_id: p.data.id, p_status: p.data.status });
+  const { error } = await supabase.rpc("laufliste_status", { p_id: p.data.id, p_status: p.data.status, p_einheiten: p.data.einheiten });
   return error ? fromDbError(error) : { ok: true };
 }
 
@@ -100,4 +100,57 @@ export async function schnellmeldung(raw: unknown): Promise<ActionResult> {
   if (error) return fromDbError(error);
   revalidatePath("/", "layout");
   return { ok: true };
+}
+
+const nrOderHaus = z.number().int().min(1).max(200).nullable();
+
+export async function notizSpeichern(adresse: string, nr: number | null, text: string): Promise<ActionResult> {
+  await requireUser();
+  const p = z.object({ adresse: uuid, nr: nrOderHaus, text: z.string().trim().min(1, "Bitte einen Text eingeben.").max(1000, "Die Notiz ist zu lang (höchstens 1000 Zeichen).") }).safeParse({ adresse, nr, text });
+  if (!p.success) return fromZodError(p.error);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("laufliste_notiz", { p_adresse: p.data.adresse, p_nr: p.data.nr, p_text: p.data.text });
+  return error ? fromDbError(error) : { ok: true };
+}
+
+export async function notizLoeschen(id: string): Promise<ActionResult> {
+  await requireUser();
+  if (!uuid.safeParse(id).success) return { ok: false, error: "Ungültige Eingabe." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("laufliste_notiz_loeschen", { p_id: id });
+  return error ? fromDbError(error) : { ok: true };
+}
+
+export async function terminSpeichern(raw: unknown): Promise<ActionResult> {
+  await requireUser();
+  const p = z
+    .object({
+      id: uuid.nullable(), adresse: uuid, nr: nrOderHaus, tag: isoDate, zeit: z.string().regex(/^\d{2}:\d{2}$/, "Bitte eine Uhrzeit angeben."),
+      erinnern: z.number().int(), notiz: z.string().trim().max(500, "Die Notiz ist zu lang (höchstens 500 Zeichen)."),
+    })
+    .safeParse(raw);
+  if (!p.success) return fromZodError(p.error);
+  const d = p.data;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("laufliste_termin_speichern", { p_id: d.id, p_adresse: d.adresse, p_nr: d.nr, p_tag: d.tag, p_zeit: d.zeit, p_erinnern: d.erinnern, p_notiz: d.notiz });
+  return error ? fromDbError(error) : { ok: true };
+}
+
+export async function terminStatus(id: string, status: "erledigt" | "abgesagt"): Promise<ActionResult> {
+  await requireUser();
+  const p = z.object({ id: uuid, status: z.enum(["erledigt", "abgesagt"]) }).safeParse({ id, status });
+  if (!p.success) return { ok: false, error: "Ungültige Eingabe." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("laufliste_termin_status", { p_id: p.data.id, p_status: p.data.status });
+  return error ? fromDbError(error) : { ok: true };
+}
+
+export type Tagesziel = { heute: number; ziel: number | null; gesamt_ist: number | null; gesamt_ziel: number | null; zeitraum: string | null };
+
+export async function getTagesziel(userId: string): Promise<Tagesziel | null> {
+  await requireUser();
+  if (!uuid.safeParse(userId).success) return null;
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("laufliste_tagesziel", { p_user: userId });
+  return data?.[0] ?? null;
 }

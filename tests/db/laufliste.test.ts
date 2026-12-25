@@ -37,7 +37,8 @@ const board = async () =>
   Object.fromEntries((await db.query("select user_id, total::int from public.get_leaderboard($1, $1)", [today])).rows.map((r) => [r.user_id, r.total]));
 const abgleich = async (rows: object[], buchen: boolean) =>
   (await db.query("select idx, aktion, hinweis, kunde from public.eon_abgleich($1::jsonb, $2)", [JSON.stringify(rows), buchen])).rows;
-const status = async (id: string) => (await one<{ s: string }>(db, "select status s from public.laufliste_adressen where id = $1", [id])).s;
+const status = async (id: string) =>
+  (await db.query("select coalesce(case when v.id is not null then 'vertrag' end, e.status, 'offen') s from public.laufliste_adressen a cross join generate_series(1, a.einheiten) g left join public.laufliste_einheiten e on e.adresse_id = a.id and e.nr = g left join public.laufliste_vertraege v on v.adresse_id = a.id and v.nr = g and v.aktiv where a.id = $1 order by g", [id])).rows.map((r) => r.s).join(",");
 
 describe("Laufliste: Sichtbarkeit und Verteilung", () => {
   it("nur Leitung lädt hoch; danach sieht kein Vertriebspartner etwas", async () => {
@@ -90,7 +91,7 @@ describe("Laufliste: Sichtbarkeit und Verteilung", () => {
     await db.query("select public.laufliste_namen($1, $2::jsonb)", [A.HA2, JSON.stringify({ 1: { vorname: "Max", nachname: "Müller" }, 2: { nachname: " Yilmaz " } })]);
     await db.query("select public.laufliste_namen($1, '{\"3\":{\"nachname\":\"Schmidt\"}}')", [A.HA2]);
     await db.query("select public.laufliste_namen($1, '{\"3\":{}}')", [A.HA2]);
-    expect((await db.query("select nr, vorname, nachname from public.laufliste_einheiten where adresse_id = $1 order by nr", [A.HA2])).rows).toEqual([
+    expect((await db.query("select nr, vorname, nachname from public.laufliste_einheiten where adresse_id = $1 and nachname is not null order by nr", [A.HA2])).rows).toEqual([
       { nr: 1, vorname: "Max", nachname: "Müller" }, { nr: 2, vorname: null, nachname: "Yilmaz" },
     ]);
     await expectDbError(db, "select public.laufliste_namen($1, '{\"5\":{\"nachname\":\"X\"}}')", [A.HA2], /gibt es hier nicht/);
@@ -105,7 +106,7 @@ describe("Laufliste: Vertrag melden", () => {
     await melden(A.HA2, [1, 2]);
     await melden(A.HA1, [1]);
     expect(await board()).toEqual({ [o.partner1]: 3 });
-    expect(await status(A.HA2)).toBe("vertrag");
+    expect(await status(A.HA2)).toBe("vertrag,vertrag,offen,offen");
     await as(null);
     expect((await db.query("select status, count(*)::int c from public.performance_records where user_id = $1 group by 1", [o.partner1])).rows).toEqual([{ status: "eingereicht", c: 3 }]);
     // Gong bei der Meldung (höchstens einer je 10 Minuten)
@@ -125,7 +126,7 @@ describe("Laufliste: Vertrag melden", () => {
     await expectDbError(db, "select public.laufliste_vertrag_melden($1, '{9}', $2)", [A.HA2, o.product], /gibt es hier nicht/);
     await expectDbError(db, "select public.laufliste_vertrag_melden($1, '{3}', $2)", [A.HA2, o.productRef], /Glasfaser-Tarif/);
     await expectDbError(db, "select public.laufliste_vertrag_melden($1, '{3}', $2, null, null, $3)", [A.HA2, o.product, o.partner2], /Berechtigung/);
-    await expectDbError(db, "select public.laufliste_status($1, 'kein_interesse')", [A.HA2], /schon ein Vertrag/);
+    await expectDbError(db, "select public.laufliste_status($1, 'kein_interesse', '{1}')", [A.HA2], /schon ein Vertrag/);
     await expectDbError(db, "select public.laufliste_status($1, 'vertrag')", [A.HA3], /Vertrag melden/);
   });
 
@@ -141,8 +142,8 @@ describe("Laufliste: Vertrag melden", () => {
   it("erneutes Hochladen behält Zuweisung, Status, Namen und Verträge", async () => {
     await as(o.admin);
     await db.query("select public.laufliste_import('Musterdorf', $1::jsonb)", [JSON.stringify([row("HA2", "Musterstraße 2a", 1)])]);
-    const r = await one<{ s: string; z: string; e: number }>(db, "select status s, zugewiesen_an z, einheiten e from public.laufliste_adressen where id = $1", [A.HA2]);
-    expect(r).toEqual({ s: "vertrag", z: o.partner1, e: 2 });
+    const r = await one<{ z: string; e: number }>(db, "select zugewiesen_an z, einheiten e from public.laufliste_adressen where id = $1", [A.HA2]);
+    expect(r).toEqual({ z: o.partner1, e: 2 });
   });
 
   it("Schnellmeldung ohne Laufliste; bekannte Adresse wird abgelehnt", async () => {
@@ -220,7 +221,6 @@ describe("E.ON-Abgleich", () => {
 
   it("von Hand erfasste Verträge werden nicht noch einmal gebucht", async () => {
     await as(null);
-    await db.query("update public.laufliste_adressen set status = 'vertrag' where id = $1", [A.HA3]);
     await db.query("insert into public.laufliste_vertraege (adresse_id, nr, verkauft_von, verkauft_am) values ($1, 1, $2, $3)", [A.HA3, o.partner1, today]);
     const n = (await db.query("select 1 from public.performance_records")).rowCount;
     await as(o.partner1);
@@ -237,5 +237,133 @@ describe("E.ON-Abgleich", () => {
     const rec = (await one<{ r: string }>(db, "select record_id r from public.laufliste_vertraege where adresse_id = $1 and aktiv", [A.HA1])).r;
     await db.query("select public.performance_transition($1, 'stornieren', 'Kunde widerruft')", [rec]);
     expect(await status(A.HA1)).toBe("erneut");
+  });
+});
+
+describe("Status je Einheit, Notizen und Termine", () => {
+  let id = "";
+  const termin = (u: { id?: string | null; nr?: number | null; min?: number; erinnern?: number }) =>
+    one<{ id: string }>(
+      db,
+      `select public.laufliste_termin_speichern($1, $2, $3, (t at time zone 'Europe/Berlin')::date, (t at time zone 'Europe/Berlin')::time, $5, 'Unterlagen mitbringen') id from (select now() + make_interval(mins => $4) t) x`,
+      [u.id ?? null, id, u.nr ?? null, u.min ?? 600, u.erinnern ?? 60],
+    );
+  const watch = async () => {
+    await as(null);
+    await db.query("set local role service_role");
+    return (await one<{ n: number }>(db, "select public.laufliste_termin_watch() n")).n;
+  };
+  const nachrichten = async (user: string) => {
+    await as(null);
+    return (await db.query("select title, body, link from public.notifications where user_id = $1 and (title like '⏰%' or title like '%Termin%') order by created_at, title", [user])).rows;
+  };
+
+  it("jede Einheit hat ihren eigenen Status", async () => {
+    await as(o.agenturleiter);
+    await db.query("select public.laufliste_import('Status', $1::jsonb)", [JSON.stringify([row("HS1", "Statusweg 1", 5, { "Anzahl SV": "1" })])]);
+    id = (await one<{ id: string }>(db, "select id from public.laufliste_adressen where ha_id = 'HS1'")).id;
+    await db.query("select public.laufliste_zuweisen(array[$1::uuid], $2)", [id, o.partner1]);
+    await as(o.partner1);
+    await melden(id, [1]);
+    await db.query("select public.laufliste_status($1, 'erneut', '{2}')", [id]);
+    expect(await status(id)).toBe("vertrag,erneut,offen,offen,offen");
+    // ohne Angabe: alle Einheiten ohne Vertrag und ohne Bestandskunden
+    await db.query("select public.laufliste_status($1, 'nicht_angetroffen')", [id]);
+    expect(await status(id)).toBe("vertrag,nicht_angetroffen,nicht_angetroffen,nicht_angetroffen,offen");
+    await expectDbError(db, "select public.laufliste_status($1, 'erneut', '{1}')", [id], /schon ein Vertrag/);
+    await expectDbError(db, "select public.laufliste_status($1, 'erneut', '{6}')", [id], /gibt es hier nicht/);
+    await expectDbError(db, "select public.laufliste_status($1, 'quatsch', '{2}')", [id], /check constraint/);
+    await db.query("select public.laufliste_vertrag_zurueck($1, 1)", [id]);
+    expect((await status(id)).split(",")[0]).toBe("offen");
+  });
+
+  it("Notizen: eigene löschen, fremde nur die Leitung, Fremde sehen nichts", async () => {
+    await as(o.partner1);
+    const n = (await one<{ n: string }>(db, "select public.laufliste_notiz($1, 2, ' Hund im Hof ') n", [id])).n;
+    expect((await db.query("select nr, text, autor from public.laufliste_notizen where id = $1", [n])).rows).toEqual([{ nr: 2, text: "Hund im Hof", autor: o.partner1 }]);
+    await expectDbError(db, "select public.laufliste_notiz($1, null, '  ')", [id], /Text/);
+    await expectDbError(db, "delete from public.laufliste_notizen", [], /permission denied/);
+    await as(o.partner2);
+    expect((await db.query("select * from public.laufliste_notizen")).rowCount).toBe(0);
+    await expectDbError(db, "select public.laufliste_notiz($1, 2, 'x')", [id], /Kein Zugriff/);
+    await expectDbError(db, "select public.laufliste_notiz_loeschen($1)", [n], /Kein Zugriff/);
+    await as(o.agenturleiter);
+    const l = (await one<{ n: string }>(db, "select public.laufliste_notiz($1, null, 'Von der Leitung') n", [id])).n;
+    await as(o.partner1);
+    await expectDbError(db, "select public.laufliste_notiz_loeschen($1)", [l], /andere Person/);
+    await db.query("select public.laufliste_notiz_loeschen($1)", [n]);
+  });
+
+  it("Termin: Erinnerung kommt genau einmal, zur richtigen Zeit, an die zugewiesene Person", async () => {
+    await as(o.partner1);
+    const t = (await termin({ nr: 3 })).id;
+    expect((await status(id)).split(",")[2]).toBe("erneut");
+    await expectDbError(db, "select public.laufliste_termin_speichern(null, $1, 3, current_date - 1, '10:00')", [id], /Zukunft/);
+    await expectDbError(db, "select public.laufliste_termin_watch()", [], /permission denied/);
+    expect(await watch()).toBe(0); // in 10 Stunden, Erinnerung erst 1 Stunde vorher
+    await as(o.partner1);
+    await termin({ id: t, nr: 3, min: 62 });
+    expect(await watch()).toBe(1);
+    expect(await watch()).toBe(0);
+    const n = await nachrichten(o.partner1);
+    expect(n).toHaveLength(1);
+    expect(n[0]).toMatchObject({ title: expect.stringMatching(/^⏰ Termin (heute|morgen) um \d\d:\d\d Uhr$/), body: "Statusweg 1, 57000 Musterstadt (Einheit 3) – Unterlagen mitbringen", link: `/laufliste?adresse=${id}` });
+    // verschoben → erneut erinnern
+    await as(o.partner1);
+    await termin({ id: t, nr: 3, min: 61 });
+    expect(await watch()).toBe(1);
+  });
+
+  it("kurzfristiger Termin erinnert 10 Minuten vorher; abgesagte und erledigte nie", async () => {
+    await as(o.partner1);
+    await termin({ nr: 4, min: 30 });
+    expect(await watch()).toBe(0);
+    await as(null);
+    await db.query("update public.laufliste_termine set beginn = now() + interval '11 minutes', erinnern_am = now() + interval '1 minute' where status = 'geplant' and nr = 4");
+    expect(await watch()).toBe(1);
+    await as(o.partner1);
+    const t = (await termin({ nr: 4, min: 61 })).id;
+    await db.query("select public.laufliste_termin_status($1, 'abgesagt')", [t]);
+    expect(await watch()).toBe(0);
+    await as(o.partner1);
+    await expectDbError(db, "select public.laufliste_termin_speichern($1, $2, 4, current_date + 3, '10:00')", [t, id], /nicht mehr geplant/);
+    // Vertrag gemeldet → offene Termine dieser Einheit sind erledigt
+    await termin({ nr: 2, min: 61 });
+    await melden(id, [2]);
+    expect(await watch()).toBe(0);
+  });
+
+  it("Leitung legt an: HV wird informiert; nach Umverteilung geht die Erinnerung an den Neuen", async () => {
+    await as(o.agenturleiter);
+    const vorher = (await nachrichten(o.partner1)).length;
+    await as(o.agenturleiter);
+    await termin({ min: 61 });
+    const n = await nachrichten(o.partner1);
+    expect(n).toHaveLength(vorher + 1);
+    expect(n.some((x) => x.title.startsWith("Neuer Termin für dich"))).toBe(true);
+    await as(o.agenturleiter);
+    await db.query("select public.laufliste_zuweisen(array[$1::uuid], $2)", [id, o.partner2]);
+    expect(await watch()).toBe(1);
+    expect((await nachrichten(o.partner2)).some((x) => x.title.startsWith("⏰"))).toBe(true);
+    await as(o.partner1);
+    expect((await db.query("select * from public.laufliste_termine")).rowCount).toBe(0);
+  });
+
+  it("Tagesziel: aus dem Monatsziel berechnet, gemeldete Verträge zählen sofort, eigenes Tagesziel geht vor", async () => {
+    const stand = () => one<Record<string, number | string | null>>(db, "select * from public.laufliste_tagesziel()");
+    await as(o.partner3);
+    expect(await stand()).toMatchObject({ heute: 0, ziel: null });
+    await as(null);
+    const tage = (await one<{ n: number }>(db, "select greatest(1, count(*))::int n from generate_series(private.today_berlin(), (date_trunc('month', private.today_berlin()) + interval '1 month - 1 day')::date, interval '1 day') g where extract(isodow from g) < 7")).n;
+    await db.query("insert into public.targets (title, scope, user_id, period, starts_on, ends_on, target_value) values ('Monat', 'mitarbeiter', $1, 'monat', date_trunc('month', private.today_berlin()), private.today_berlin() + 40, $2)", [o.partner3, tage * 3]);
+    await as(o.partner3);
+    expect(await stand()).toMatchObject({ heute: 0, ziel: 3, gesamt_ist: 0, zeitraum: "monat" });
+    await db.query("select public.laufliste_schnellmeldung('Zielweg 1', '57000', 'Musterstadt', $1::jsonb, $2)", [kunden("A", "B"), o.product]);
+    expect(await stand()).toMatchObject({ heute: 2, ziel: 3, gesamt_ist: 2 });
+    await as(null);
+    await db.query("insert into public.targets (title, scope, user_id, period, starts_on, ends_on, target_value) values ('Tag', 'mitarbeiter', $1, 'tag', private.today_berlin(), private.today_berlin(), 5)", [o.partner3]);
+    await as(o.partner3);
+    expect(await stand()).toMatchObject({ heute: 2, ziel: 5 });
+    await expectDbError(db, "select * from public.laufliste_tagesziel($1)", [o.partner1], /Berechtigung/);
   });
 });

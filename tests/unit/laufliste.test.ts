@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestandskunden, freieEinheiten, gruppieren, imPolygon, infoZeilen, parseEonListe, parseLaufliste, type LaufVertrag, type Punkt, weltPixel } from "@/lib/laufliste";
+import { bestandskunden, freieEinheiten, gruppieren, imPolygon, infoZeilen, mitStatus, parseEonListe, parseLaufliste, tageszielText, type LaufVertrag, type Punkt, weltPixel } from "@/lib/laufliste";
 import { parsePastedTable } from "@/lib/partner-sync";
 
 const CSV = [
@@ -52,6 +52,33 @@ describe("Bestandskunden", () => {
     const a = haus(2, "Kim Neu, Max Muster", ["Neu"]);
     expect(bestandskunden(a)).toEqual([{ nr: 4, name: "Max Muster" }]);
     expect(freieEinheiten(a)).toBe(2);
+  });
+});
+
+describe("Status je Wohneinheit", () => {
+  const haus = (stati: Record<number, "erneut" | "kein_interesse" | "offen">, vertraege: number[] = [], sv = 0) =>
+    mitStatus({ einheiten: 4, sv_vorhanden: sv, daten: {}, laufliste_einheiten: Object.entries(stati).map(([nr, status]) => ({ nr: Number(nr), vorname: null, nachname: null, status })), laufliste_vertraege: vertraege.map((n) => vertrag(n)) });
+  it("mischt Vertrag, Erneut angehen und offen in einem Haus", () => {
+    expect(haus({ 2: "erneut" }, [1])).toMatchObject({ stati: ["vertrag", "erneut", "offen", "offen"], status: "erneut" });
+    // ein Vertrag überdeckt offene Einheiten nicht
+    expect(haus({}, [1])).toMatchObject({ status: "offen" });
+    expect(haus({ 1: "erneut" }, [1, 2, 3, 4])).toMatchObject({ status: "vertrag" });
+  });
+  it("zählt Bestandskunden nicht mit", () => {
+    expect(haus({ 1: "kein_interesse" }, [], 3)).toMatchObject({ stati: ["kein_interesse"], status: "kein_interesse" });
+    expect(haus({}, [], 4)).toMatchObject({ stati: [], status: "kein_potenzial" });
+  });
+});
+
+describe("Tagesziel nach einem Vertrag", () => {
+  const z = (heute: number, ziel: number | null, ist: number | null = null, soll: number | null = null) => tageszielText({ heute, ziel, gesamt_ist: ist, gesamt_ziel: soll, zeitraum: soll ? "monat" : null });
+  it("sagt, was noch fehlt", () => {
+    expect(z(1, 2, 21, 60)).toEqual({ haupt: "Noch 1 Vertrag bis zum Tagesziel", neben: "Monatsziel: 21 von 60", geschafft: false });
+    expect(z(2, 5).haupt).toBe("Noch 3 Verträge bis zum Tagesziel");
+    expect(z(2, 2)).toMatchObject({ haupt: "Tagesziel erreicht!", geschafft: true });
+    expect(z(4, 2).haupt).toBe("2 Verträge über dem Tagesziel");
+    expect(z(1, 0, 60, 60).haupt).toBe("Monatsziel erreicht!");
+    expect(z(1, null).haupt).toBe("1 Vertrag heute");
   });
 });
 

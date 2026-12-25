@@ -9,17 +9,18 @@ import { LauflisteView } from "@/components/laufliste/laufliste-view";
 
 export const metadata: Metadata = { title: "Laufliste" };
 
-export default async function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ adresse?: string }> }) {
+  const { adresse } = await searchParams;
   const user = await requireUser();
   const leitung = user.permissions.has("laufliste.manage");
   const supabase = await createClient();
-  const [{ error }, areas] = await Promise.all([supabase.from("laufliste_adressen").select("id, einheiten").limit(1), getAreas()]);
+  const [{ error }, areas] = await Promise.all([supabase.from("laufliste_adressen").select("id, laufliste_termine(id)").limit(1), getAreas()]);
   const glasfaser = areas.find((a) => a.key === "glasfaser");
   if (error || !glasfaser) {
     return (
       <div>
         <PageHeader title="Laufliste" />
-        <Alert tone="warning">Die neue Laufliste ist nach dem nächsten Datenbank-Update verfügbar (Einrichtungsseite).</Alert>
+        <Alert tone="warning">Die Laufliste ist nach dem nächsten Datenbank-Update wieder verfügbar (Einrichtungsseite).</Alert>
       </div>
     );
   }
@@ -30,7 +31,7 @@ export default async function Page() {
         title="Laufliste"
         description={leitung ? "Listen hochladen, Gebiete auf der Karte einzeichnen und an dein Team verteilen." : "Deine Potenziale. Antippen, Ergebnis festhalten, Vertrag melden – fertig."}
       />
-      <LauflisteView leitung={leitung} me={user.id} people={people} tarife={tarife} today={todayBerlin()} />
+      <LauflisteView key={adresse} startAdresse={adresse} leitung={leitung} me={user.id} people={people} tarife={tarife} today={todayBerlin()} />
     </div>
   );
 }

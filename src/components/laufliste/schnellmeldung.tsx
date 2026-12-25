@@ -1,7 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
 import { FileSignature, Loader2, Plus, X } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
@@ -13,7 +12,7 @@ import { merkeTarif, startTarif, TarifFelder } from "./tarif-felder";
 const LEER = { vorname: "", nachname: "" };
 
 /** Vertrag an einer Adresse, die in keiner Laufliste steht. */
-export function SchnellmeldungDialog({ tarife, today, onClose, onChanged }: { tarife: Tarif[]; today: string; onClose: () => void; onChanged: () => Promise<void> }) {
+export function SchnellmeldungDialog({ tarife, today, onClose, onChanged, onVertrag }: { tarife: Tarif[]; today: string; onClose: () => void; onChanged: () => Promise<void>; onVertrag: (anzahl: number) => void }) {
   const [f, setF] = useState({ strasse: "", plz: "", ort: "" });
   const [namen, setNamen] = useState([LEER]);
   const [tarif, setTarif] = useState(() => startTarif(tarife));
@@ -35,8 +34,8 @@ export function SchnellmeldungDialog({ tarife, today, onClose, onChanged }: { ta
               if (!r.ok) return setError(r.error);
               merkeTarif(t.value);
               await onChanged();
-              toast.success(namen.length === 1 ? "Vertrag gemeldet – stark!" : `${namen.length} Verträge gemeldet – stark!`);
               onClose();
+              onVertrag(namen.length);
             });
           }}
         >

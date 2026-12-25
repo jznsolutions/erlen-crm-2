@@ -14,7 +14,8 @@ const MAX_ZOOM = 18;
 
 type Props = {
   rows: LaufAdresse[];
-  colorOf: (a: LaufAdresse) => string;
+  /** eine Farbe je Wohneinheit; gemischte Häuser erscheinen als geteilter Punkt */
+  farbenOf: (a: LaufAdresse) => string[];
   selected: ReadonlySet<string>;
   drawing: boolean;
   polygon: Punkt[];
@@ -28,7 +29,7 @@ const leer: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [
 const punkt = (p: Punkt, properties: GeoJSON.GeoJsonProperties = {}): GeoJSON.Feature => ({ type: "Feature", properties, geometry: { type: "Point", coordinates: [p[1], p[0]] } });
 const groesse = (plus: number): MapLibre.ExpressionSpecification => ["interpolate", ["linear"], ["zoom"], 12, ["+", ["*", ["get", "r"], 0.55], plus / 2], 14.5, ["+", ["get", "r"], plus], 18, ["+", ["*", ["get", "r"], 1.3], plus]];
 
-/** Karte im dunklen Portal-Design: helle OpenStreetMap-Kacheln werden umgekehrt und entsättigt. */
+/** Helle Karte, leicht entsättigt, damit die Punkte hervorstechen. */
 const STIL: MapLibre.StyleSpecification = {
   version: 8,
   sources: {
@@ -38,18 +39,17 @@ const STIL: MapLibre.StyleSpecification = {
     adressen: { type: "geojson", data: leer },
   },
   layers: [
-    { id: "grund", type: "background", paint: { "background-color": "#0c1222" } },
-    { id: "osm", type: "raster", source: "osm", paint: { "raster-brightness-min": 0.8, "raster-brightness-max": 0.07, "raster-saturation": -0.55, "raster-hue-rotate": 190, "raster-contrast": 0.05 } },
+    { id: "grund", type: "background", paint: { "background-color": "#eef1f5" } },
+    { id: "osm", type: "raster", source: "osm", paint: { "raster-saturation": -0.3, "raster-brightness-min": 0.08 } },
     { id: "schein", type: "circle", source: "adressen", filter: ["get", "schein"], paint: { "circle-color": ["get", "farbe"], "circle-opacity": 0.3, "circle-radius": groesse(5) } },
     { id: "adressen", type: "circle", source: "adressen", paint: { "circle-color": ["get", "farbe"], "circle-radius": groesse(0), "circle-stroke-color": ["get", "rand"], "circle-stroke-width": ["get", "dicke"] } },
     { id: "gebiet", type: "fill", source: "gebiet", filter: ["==", ["geometry-type"], "Polygon"], paint: { "fill-color": "#7c5cff", "fill-opacity": 0.2 } },
-    { id: "grenze", type: "line", source: "gebiet", paint: { "line-color": "#a78bfa", "line-width": 3 } },
-    { id: "ecken", type: "circle", source: "ecken", paint: { "circle-color": "#fff", "circle-radius": 5, "circle-stroke-color": "#a78bfa", "circle-stroke-width": 2 } },
+    { id: "grenze", type: "line", source: "gebiet", paint: { "line-color": "#6d3df5", "line-width": 3 } },
+    { id: "ecken", type: "circle", source: "ecken", paint: { "circle-color": "#fff", "circle-radius": 5, "circle-stroke-color": "#6d3df5", "circle-stroke-width": 2 } },
   ],
 };
 
-/** Gruppe als Ring: Anzahl in der Mitte, die Farben zeigen die Anteile. */
-function gruppenElement(farben: string[]): HTMLButtonElement {
+function anteile(farben: string[]) {
   const n = new Map<string, number>();
   for (const f of farben) n.set(f, (n.get(f) ?? 0) + 1);
   const teile = [...n].sort((a, b) => b[1] - a[1]);
@@ -59,23 +59,39 @@ function gruppenElement(farben: string[]): HTMLButtonElement {
     bis += (c / farben.length) * 100;
     return `${f} ${von}% ${bis}%`;
   });
+  return { kreis: `conic-gradient(${ring.join(", ")})`, haupt: teile[0][0] };
+}
+
+/** Haus mit verschiedenen Status: Punkt mit einem Tortenstück je Wohneinheit. */
+function gemischtElement(farben: string[], name: string): HTMLButtonElement {
+  const el = document.createElement("button");
+  el.type = "button";
+  el.className = "lauf-gemischt";
+  el.ariaLabel = `${name} öffnen`;
+  el.style.background = anteile(farben).kreis;
+  return el;
+}
+
+/** Gruppe als Ring: Anzahl in der Mitte, die Farben zeigen die Anteile. */
+function gruppenElement(farben: string[], anzahl: number): HTMLButtonElement {
+  const { kreis, haupt } = anteile(farben);
   const el = document.createElement("button");
   el.type = "button";
   el.className = "lauf-gruppe";
-  el.ariaLabel = `${farben.length} Adressen anzeigen`;
-  el.style.width = el.style.height = `${farben.length < 10 ? 36 : farben.length < 50 ? 42 : 48}px`;
-  el.style.background = `conic-gradient(${ring.join(", ")})`;
-  el.style.setProperty("--glow", `${teile[0][0]}99`);
+  el.ariaLabel = `${anzahl} Adressen anzeigen`;
+  el.style.width = el.style.height = `${anzahl < 10 ? 36 : anzahl < 50 ? 42 : 48}px`;
+  el.style.background = kreis;
+  el.style.setProperty("--glow", `${haupt}99`);
   const span = document.createElement("span");
-  span.textContent = String(farben.length);
+  span.textContent = String(anzahl);
   el.append(span);
   return el;
 }
 
-const KNOPF = "grid size-10 place-items-center text-foreground transition hover:bg-white/10 active:bg-white/15";
-const KASTEN = "overflow-hidden rounded-xl border border-white/10 bg-[#0f1629]/95 shadow-lg";
+const KNOPF = "grid size-10 place-items-center text-slate-800 transition hover:bg-slate-100 active:bg-slate-200";
+const KASTEN = "overflow-hidden rounded-xl border border-slate-900/10 bg-white shadow-lg";
 
-export function LauflisteMap({ rows, colorOf, selected, drawing, polygon, onAddPoint, onOpen, fitKey }: Props) {
+export function LauflisteMap({ rows, farbenOf, selected, drawing, polygon, onAddPoint, onOpen, fitKey }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const nadel = useRef<SVGSVGElement>(null);
   const standort = useRef<[number, number] | null>(null);
@@ -169,7 +185,7 @@ export function LauflisteMap({ rows, colorOf, selected, drawing, polygon, onAddP
       if (g.length > 1) {
         const drin = g.map((i) => placed[i]);
         const bounds = drin.reduce((b, r) => b.extend([r.lon!, r.lat!]), new gl.LngLatBounds());
-        const knopf = gruppenElement(drin.map(colorOf));
+        const knopf = gruppenElement(drin.flatMap(farbenOf), g.length);
         knopf.addEventListener("click", (e) => {
           e.stopPropagation();
           const bearing = map.getBearing();
@@ -181,11 +197,21 @@ export function LauflisteMap({ rows, colorOf, selected, drawing, polygon, onAddP
       }
       const r = placed[g[0]];
       const on = selected.has(r.id);
-      einzeln.push(punkt([r.lat!, r.lon!], { id: r.id, farbe: colorOf(r), r: (r.einheiten > 2 ? 9 : 7) + (on ? 2 : 0), rand: on || !drawing ? "#ffffff" : "#050811", dicke: on ? 3 : 1.5, schein: !drawing }));
+      const farben = farbenOf(r);
+      if (!drawing && new Set(farben).size > 1) {
+        const knopf = gemischtElement(farben, r.strasse ?? r.name);
+        knopf.addEventListener("click", (e) => {
+          e.stopPropagation();
+          handlers.current.onOpen(r.id);
+        });
+        marker.push(new gl.Marker({ element: knopf }).setLngLat([r.lon!, r.lat!]).addTo(map));
+        continue;
+      }
+      einzeln.push(punkt([r.lat!, r.lon!], { id: r.id, farbe: farben[0], r: (r.einheiten > 2 ? 9 : 7) + (on ? 2 : 0), rand: on ? "#1e1b4b" : "#ffffff", dicke: on ? 3 : 1.5, schein: !drawing }));
     }
     map.getSource<MapLibre.GeoJSONSource>("adressen")?.setData({ type: "FeatureCollection", features: einzeln });
     return () => marker.forEach((m) => m.remove());
-  }, [ctx, rows, colorOf, selected, drawing, stufe]);
+  }, [ctx, rows, farbenOf, selected, drawing, stufe]);
 
   // Gebiet zeichnen
   useEffect(() => {
@@ -222,13 +248,13 @@ export function LauflisteMap({ rows, colorOf, selected, drawing, polygon, onAddP
       <div ref={el} data-testid="laufliste-karte" className="lauf-map h-[62dvh] min-h-80 w-full" />
       <div className="absolute right-3 top-3 z-10 flex flex-col gap-2">
         <div className={KASTEN}>
-          <button type="button" className={`${KNOPF} border-b border-white/10`} aria-label="Vergrößern" onClick={() => ctx?.map.zoomIn()}><Plus className="size-5" /></button>
+          <button type="button" className={`${KNOPF} border-b border-slate-200`} aria-label="Vergrößern" onClick={() => ctx?.map.zoomIn()}><Plus className="size-5" /></button>
           <button type="button" className={KNOPF} aria-label="Verkleinern" onClick={() => ctx?.map.zoomOut()}><Minus className="size-5" /></button>
         </div>
         <button type="button" className={`${KASTEN} ${KNOPF}`} aria-label="Karte nach Norden ausrichten" title="Nach Norden ausrichten" onClick={() => ctx?.map.easeTo({ bearing: 0, duration: 400 })}>
-          <svg ref={nadel} viewBox="0 0 24 24" className="size-6" aria-hidden><path d="M12 2.5 16 12H8z" fill="#ff3355" /><path d="M12 21.5 8 12h8z" fill="#e8ecf8" /></svg>
+          <svg ref={nadel} viewBox="0 0 24 24" className="size-6" aria-hidden><path d="M12 2.5 16 12H8z" fill="#ff3355" /><path d="M12 21.5 8 12h8z" fill="#94a3b8" /></svg>
         </button>
-        <button type="button" className={`${KASTEN} ${KNOPF}`} aria-label="Auf meinen Standort zentrieren" title="Mein Standort" onClick={zumStandort}><LocateFixed className="size-5 text-info" /></button>
+        <button type="button" className={`${KASTEN} ${KNOPF}`} aria-label="Auf meinen Standort zentrieren" title="Mein Standort" onClick={zumStandort}><LocateFixed className="size-5 text-blue-600" /></button>
       </div>
     </div>
   );
