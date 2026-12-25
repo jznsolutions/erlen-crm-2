@@ -28,13 +28,13 @@ export const EndCard: React.FC<Props> = ({ claimAt, ctaAt, claim = "BUILT FOR MO
           {claim}
         </div>
       </div>
-      <div style={{ position: "absolute", top: L.portrait ? 1050 : 652, display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
+      <div style={{ position: "absolute", top: L.portrait ? 1050 : 606, display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
         <div style={{ fontSize: ctaSize, fontWeight: 700, letterSpacing: "0.04em", whiteSpace: "nowrap", opacity: a, transform: `translateY(${(1 - a) * 30}px)` }}>{cta}</div>
-        <div style={{ marginTop: 40 * k, padding: `${26 * k}px ${64 * k}px`, border: `2px solid ${COLORS.gold}`, color: COLORS.black, background: COLORS.gold, fontSize: 40 * k, fontWeight: 700, letterSpacing: "0.04em", opacity: b, transform: `translateY(${(1 - b) * 30}px)` }}>
+        <div style={{ marginTop: (L.portrait ? 40 : 28) * k, padding: `${26 * k}px ${64 * k}px`, border: `2px solid ${COLORS.gold}`, color: COLORS.black, background: COLORS.gold, fontSize: 40 * k, fontWeight: 700, letterSpacing: "0.04em", opacity: b, transform: `translateY(${(1 - b) * 30}px)` }}>
           {button}
         </div>
-        <div style={{ marginTop: 32 * k, fontSize: 38 * k, fontWeight: 600, letterSpacing: "0.06em", opacity: b }}>{url}</div>
-        {note ? <div style={{ marginTop: 20 * k, fontSize: 30 * k, fontWeight: 500, opacity: b * 0.82 }}>{note}</div> : null}
+        <div style={{ marginTop: (L.portrait ? 32 : 24) * k, fontSize: 38 * k, fontWeight: 600, letterSpacing: "0.06em", opacity: b }}>{url}</div>
+        {note ? <div style={{ marginTop: (L.portrait ? 20 : 12) * k, fontSize: 34 * k, fontWeight: 500, opacity: b * 0.82 }}>{note}</div> : null}
       </div>
     </AbsoluteFill>
   );

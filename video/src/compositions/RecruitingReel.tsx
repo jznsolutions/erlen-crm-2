@@ -25,11 +25,11 @@ export const RecruitingReel: React.FC<FilmProps> = (options) => {
             { id: "street", at: 6, move: { from: 1.02, to: 1.08 } },
             { id: "training", at: 8, enter: "push" },
             { id: "lead_support", at: 10 },
-            { id: "team_walk", at: 12, enter: "push", move: { from: 1.04, to: 1.16 } },
+            { id: "team_walk", at: 12, enter: "push", move: { from: 1.04, to: 1.16 }, dim: 0.7 },
           ]}
         />
-        <Headline lines={portrait ? ["Mehr als", "nur ein Job?"] : ["Mehr als nur ein Job?"]} from={0.15} to={3.8} y={-8} stagger={0.6} />
-        <Headline lines={["Dein Weg.", "Dein Einsatz."]} from={12.1} to={14.4} y={-8} stagger={0.7} />
+        <Headline lines={portrait ? ["Mehr als", "nur ein Job?"] : ["Mehr als nur ein Job?"]} from={0.15} to={3.8} y={8} stagger={0.6} />
+        <Headline lines={["Dein Weg.", "Dein Einsatz."]} from={12.1} to={14.4} y={-22} stagger={0.7} />
       </Sequence>
       <Sequence from={sec(15)}>
         <EndCard claimAt={0.8} ctaAt={1.5} cta="STARTE BEI ERLEN." button="Jetzt bewerben" note="Selbstständige Vertriebspartner (m/w/d)" />

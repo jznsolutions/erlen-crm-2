@@ -20,7 +20,7 @@ export const PerformanceAd: React.FC<FilmProps> = (options) => {
         <ShotSequence
           duration={10.5}
           shots={[
-            { id: "team_walk", at: 0, move: { from: 1.18, to: 1.04 } },
+            { id: "team_walk", at: 0, move: { from: 1.18, to: 1.04 }, dim: 0.62 },
             { id: "suit", at: 3, enter: "push" },
             { id: "key", at: 4 },
             { id: "door", at: 5 },
@@ -29,7 +29,7 @@ export const PerformanceAd: React.FC<FilmProps> = (options) => {
             { id: "rooftop", at: 9.5, offset: 2, move: { from: 1.06, to: 1.12 } },
           ]}
         />
-        <Headline lines={portrait ? ["Wie weit", "willst du", "kommen?"] : ["Wie weit", "willst du kommen?"]} gold={portrait ? "kommen?" : "willst du kommen?"} from={0} to={2.9} y={-8} stagger={0.3} size={portrait ? 120 : 112} />
+        <Headline lines={portrait ? ["Wie weit", "willst du", "kommen?"] : ["Wie weit", "willst du kommen?"]} from={0} to={2.9} y={-20} stagger={0.3} size={portrait ? 120 : 112} />
         <PowerWords words={["EINSATZ.", "ENTWICKLUNG."]} from={8.5} each={1} />
       </Sequence>
       <Sequence from={sec(11)}>

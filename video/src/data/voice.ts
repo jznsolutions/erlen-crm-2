@@ -1,7 +1,8 @@
 import raw from "./voiceover.json";
 import durations from "./voice-durations.json";
 
-export type VoiceLine = { id: string; at: number; text: string; duration: number; hasAudio: boolean };
+/** caption: false blendet den Untertitel aus, wenn derselbe Satz schon als Headline im Bild steht */
+export type VoiceLine = { id: string; at: number; text: string; caption?: boolean; duration: number; hasAudio: boolean };
 export type VoiceTrack = keyof typeof raw;
 
 const measured = durations as Record<string, number>;

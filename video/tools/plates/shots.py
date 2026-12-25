@@ -22,19 +22,19 @@ def city_night():
     for s in (-1, 1):  # Straßenschlucht
         for i in range(6):
             tower(s * rnd.uniform(26, 34), 20 + i * 24, 20, 20, rnd.uniform(28, 66), rnd, .24, cell=(1.25, 2.6), wmats=wm, body=body)
-    box((0, 300, -1), (1400, 900, 4), mat("g", (0.01, 0.012, 0.018), 0.15, noise_rough=(0.4, .08, .4)))
+    box((0, 300, -1), (1400, 900, 2), mat("g", (0.01, 0.012, 0.018), 0.15, noise_rough=(0.4, .08, .4)))
     red, white = mat("r", emit=(1, .08, .03), strength=14), mat("wh", emit=(1, .85, .65), strength=22)
     cars = []
     for i in range(46):
         d = 1 if i % 2 else -1
         for s in (-.7, .7):
-            cars.append((ball((0, 0, 4), .32, red if d > 0 else white, seg=8), d * rnd.uniform(3, 9) + s, rnd.uniform(-10, 260), d))
+            cars.append((ball((0, 0, 0), .32, red if d > 0 else white, seg=8), d * rnd.uniform(3, 9) + s, rnd.uniform(-10, 260), d))
     cam = camera(26, 2.8)
 
     def up(t):
         for o, x, y, d in cars:
             o.location = (x, y + d * 26 * t, .8)
-        look(cam, lerp((0, -52, 56), (0, -14, 66), t), lerp((0, 120, 4), (0, 150, 4), t), 160)
+        look(cam, lerp((0, -52, 56), (0, -14, 66), t), lerp((0, 120, 40), (0, 150, 56), t), 160)
     return up
 
 
@@ -42,14 +42,14 @@ def city_rain():
     """Nasser Asphalt, Lichter in Unschärfe"""
     rnd = R(3)
     reset(dict(color=(0.02, 0.035, 0.07), start=10, end=90, max=0.8))
-    box((0, 40, -.5), (80, 120, 4), mat("asph", (0.012, 0.013, 0.016), .3, bump=(35, .55), noise_rough=(1.3, .04, .42)))
+    box((0, 40, -.5), (80, 120, 1), mat("asph", (0.012, 0.013, 0.016), .3, bump=(35, .55), noise_rough=(1.3, .04, .42)))
     bokeh(130, (-11, 11), (16, 60), (.4, 7), rnd, 24, (.09, .22))
     for s in (-1, 1):
         for i in range(5):
-            box((s * 13, 14 + i * 14, 8), (8, 12, 4), mat("b", (.012, .015, .024), .4))
+            box((s * 13, 14 + i * 14, 8), (8, 12, 16), mat("b", (.012, .015, .024), .4))
     m = people_mats(.35)
-    area((0, 18, 4), (0, 4, 4), (5, 3), 900, WARM)
-    area((-5, 10, 4), (0, 3, 4), (2, 3), 260, COOL)
+    area((0, 18, 5), (0, 4, 1), (5, 3), 900, WARM)
+    area((-5, 10, 4), (0, 3, 1), (2, 3), 260, COOL)
     cam = camera(50, 1.4)
     st = {"o": []}
 
@@ -95,7 +95,7 @@ def suit():
         bm = bmesh.new()
         f = bm.faces.new([bm.verts.new((x, y, 0)) for x, y in pts])
         for a in range(-24, 25):
-            for no in ((1, 0, 4), (0, 1, 4)):
+            for no in ((1, 0, 0), (0, 1, 0)):
                 g = bm.verts[:] + bm.edges[:] + bm.faces[:]
                 bmesh.ops.bisect_plane(bm, geom=g, plane_co=(a * .018 * no[0], a * .018 * no[1], 0), plane_no=no)
         for v in bm.verts:
@@ -123,8 +123,8 @@ def suit():
         for a in range(4):
             q = a * math.pi / 2 + .78
             cyl((.012 + .0032 * math.cos(q), y + .0032 * math.sin(q), .0383), .0011, .0008, hole, seg=12)
-    key = area((.5, .1, .35), (0, 0, 4), (.25, .5), 4.6, (1, .80, .60))
-    area((-.6, .3, .25), (0, 0, 4), (.2, .7), 2.2, COOL)
+    key = area((.5, .1, .35), (0, 0, 0), (.25, .5), 4.6, (1, .80, .60))
+    area((-.6, .3, .25), (0, 0, 0), (.2, .7), 2.2, COOL)
     cam = camera(44, 2.8)
 
     def up(t):
@@ -231,13 +231,13 @@ def key():
     box((.034, .088, .0045), (.022, .062, .005), lea, .002, (0, 0, -.75))
     box((.034, .088, .0075), (.012, .014, .0012), gold, .0005, (0, 0, -.75))
     bokeh(30, (-1.2, 1.2), (1.2, 1.5), (.0, .7), rnd, 9, (.008, .02))
-    k = area((.25, .25, .22), (0, 0, 4), (.06, .35), 1.6, (1, .8, .58))
-    area((-.3, .2, .16), (0, .02, 4), (.05, .4), 1.1, COOL)
+    k = area((.25, .25, .22), (0, 0, 0), (.06, .35), 1.6, (1, .8, .58))
+    area((-.3, .2, .16), (0, .02, 0), (.05, .4), 1.1, COOL)
     cam = camera(75, 5.6)
 
     def up(t):
         k.location = lerp((.28, .05, .20), (.05, .34, .20), t)
-        aim(k, (0, .02, 4))
+        aim(k, (0, .02, 0))
         look(cam, lerp((-.10, -.235, .125), (.045, -.215, .105), t), (.008, .022, .006))
     return up
 
@@ -252,9 +252,9 @@ def door():
     box((0, 0, 2.85), (1.1, .22, .9), wall)
     box((0, -3, -.05), (9, 14, .1), mat("fl", (.03, .03, .034), .18, noise_rough=(2, .08, .3), coat=.3))
     glow = mat("glow", emit=(1, .80, .56), strength=7, fog=False)
-    box((0, 7, 1.6), (9, .05, 4), glow)
+    box((0, 7, 1.6), (9, .05, 5), glow)
     area((0, 4.5, 2.2), (0, -2, .3), (3, 3), 1500, (1, .76, .50))
-    area((-3, -4, 2.8), (0, 0, 4), (1.4, 1.4), 18, COOL)
+    area((-3, -4, 2.8), (0, 0, 1), (1.4, 1.4), 18, COOL)
     hinge = bpy.data.objects.new("h", None)
     bpy.context.scene.collection.objects.link(hinge)
     hinge.location = (-.53, 0, 0)
@@ -282,7 +282,7 @@ def _corridor(warm=True):
             box((s * 2.95, -6 + i * 3, 1.9), (.12, .10, 3.8), mat("st", emit=(1, .62, .32), strength=2.2) if i % 2 else wall)
     box((0, 6, 3.85), (9, 44, .1), mat("cc", (.02, .022, .03), .6))
     box((0, 17, 1.9), (6, .1, 3.7), mat("end", emit=(1, .74, .48), strength=3.2, fog=False))
-    area((0, 15, 2.2), (0, 0, 4), (5, 3), 850, (1, .72, .44))
+    area((0, 15, 2.2), (0, 0, 1), (5, 3), 850, (1, .72, .44))
 
 
 CREW = [(-1.35, .9, 1.80, False, .15), (-.62, .15, 1.70, True, .55), (.05, -.45, 1.86, False, .0), (.78, .2, 1.78, False, .42), (1.45, 1.0, 1.68, True, .8)]
@@ -299,7 +299,7 @@ def team_walk():
     reset(dict(color=(.10, .062, .038), start=5, end=26, max=.75))
     _corridor()
     m = people_mats(.4)
-    area((-2.4, -3, 3), (0, 1, 4), (1, 2), 45, COOL)
+    area((-2.4, -3, 3), (0, 1, 1), (1, 2), 45, COOL)
     cam = camera(38, 2.0)
     st = {"o": []}
 
@@ -375,7 +375,7 @@ def meeting():
         cyl((x, 1.1, 1.98), .16, .13, leg, r2=.06)
         cyl((x, 1.1, 1.915), .13, .01, lamp)
         cyl((x, 1.1, 2.7), .005, 1.4, leg, seg=8)
-        area((x, 1.1, 1.89), (x, 1.1, 4), (.24, .24), 14, (1, .72, .44))
+        area((x, 1.1, 1.89), (x, 1.1, 0), (.24, .24), 14, (1, .72, .44))
     paper = mat("pa", (.62, .60, .56), .8)
     scr = mat("sc", emit=(.55, .72, 1), strength=1.4)
     for x, y, r in ((-1.0, .85, .1), (.1, 1.4, 2.9), (1.0, .9, -.1)):
@@ -383,7 +383,7 @@ def meeting():
         cyl((x + .27, y + .1, .81), .036, .085, mat("cup", (.5, .48, .45), .4), seg=24)
     box((-.35, 1.32, .875), (.32, .012, .21), scr, rot=(.25, 0, math.pi))
     m = people_mats(.5)
-    area((0, 3.9, 2.6), (0, .5, 4), (7, 1), 70, COOL)
+    area((0, 3.9, 2.6), (0, .5, 1), (7, 1), 70, COOL)
     st = []
     for x, y, f, h, w, hd in ((-1.15, 2.05, 0, 1.80, False, -.4), (0.02, 2.10, 0, 1.70, True, -.5), (1.15, 2.05, 0, 1.84, False, .2),
                               (-.75, .10, math.pi, 1.78, False, .3), (.70, .10, math.pi, 1.72, True, -.35)):
@@ -417,7 +417,7 @@ def prep():
     root = bpy.data.objects.new("r", None)
     bpy.context.scene.collection.objects.link(root)
     root.location, root.rotation_euler = (.20, .05, .0112), (0, 0, -.16)
-    pl = [box((0, 0, 4), (.182, .25, .0004), mat("s", emit=(.020, .036, .075), strength=1.2, fog=False))]
+    pl = [box((0, 0, 0), (.182, .25, .0004), mat("s", emit=(.020, .036, .075), strength=1.2, fog=False))]
     st = mat("st", emit=(.16, .26, .46), strength=1.1, fog=False)
     rnd = R(4)
     for i in range(6):
@@ -436,13 +436,13 @@ def prep():
     cup = mat("cup", (.40, .38, .35), .35, fog=False)
     cyl((.03, .25, .04), .038, .08, cup, r2=.043, bevel=.002)
     cyl((.03, .25, .0805), .038, .001, mat("cof", (.02, .009, .004), .1, fog=False))
-    k = area((.5, .6, .5), (0, 0, 4), (.4, .3), 9, (1, .76, .50))
-    area((-.7, .2, .5), (0, 0, 4), (.3, .8), 5, COOL)
+    k = area((.5, .6, .5), (0, 0, 0), (.4, .3), 9, (1, .76, .50))
+    area((-.7, .2, .5), (0, 0, 0), (.3, .8), 5, COOL)
     cam = camera(45, 2.8)
 
     def up(t):
         k.location = lerp((.62, .50, .42), (.35, .75, .42), t)
-        aim(k, (0, 0, 4))
+        aim(k, (0, 0, 0))
         look(cam, lerp((-.18, -.46, .40), (.10, -.42, .46), t), lerp((-.10, .02, 0), (.10, .055, 0), t), roll=lerp(-.05, .05, t))
     return up
 
@@ -523,7 +523,7 @@ def training():
             if (r, i) in ((0, 4), (1, 0)):
                 continue
             human((x, y, 0), math.pi, 1.68 + .04 * ((i * 3 + r) % 5), {**SEATED, "la": .3, "ra": .3, "head": .12 * ((i % 3) - 1), "z": -.395}, (i + r) % 3 == 1, m, res=.016)
-    area((3.5, 4.6, 3.0), (0, 1, 4), (1, 1), 120, (1, .72, .44))
+    area((3.5, 4.6, 3.0), (0, 1, 1), (1, 1), 120, (1, .72, .44))
     area((0, 5.2, 2.0), (0, 0, .9), (4.4, 2.2), 110, (.6, .76, 1))
     st = {"o": []}
     cam = camera(36, 2.0)
@@ -545,7 +545,7 @@ def _house(x, y, rnd, f=-1, lit=True):
     bm = bmesh.new()
     ov = .4
     v = [bm.verts.new(p) for p in ((X - D / 2 - ov, y - W / 2 - ov, H), (X + D / 2 + ov, y - W / 2 - ov, H), (X + D / 2 + ov, y + W / 2 + ov, H), (X - D / 2 - ov, y + W / 2 + ov, H), (X, y - W / 2 - ov, H + 2.6), (X, y + W / 2 + ov, H + 2.6))]
-    for q in ((0, 1, 4), (2, 3, 4), (1, 2, 5, 4), (3, 0, 4, 5), (0, 3, 2, 1)):
+    for q in ((0, 1, 4), (2, 3, 5), (1, 2, 5, 4), (3, 0, 4, 5), (0, 3, 2, 1)):
         bm.faces.new([v[i] for i in q])
     me = bpy.data.meshes.new("roof")
     bm.to_mesh(me)
@@ -584,7 +584,7 @@ def street():
         cyl((x, 6 + i * 9, 2.4), .045, 4.8, pole, seg=16)
         ball((x * .93, 6 + i * 9, 4.75), .13, lamp, (1.6, 1, .6), 16)
         point((x * .9, 6 + i * 9, 4.5), 420, (1, .66, .34), .12)
-    area((0, 60, 4), (0, 0, 4), (30, 8), 9000, (1, .55, .34))
+    area((0, 60, 12), (0, 0, 1), (30, 8), 9000, (1, .55, .34))
     m = people_mats(.4)
     cam = camera(42, 2.0)
     st = {"o": []}
@@ -660,7 +660,7 @@ def rooftop():
     ps = [(-2.0, .25, 1.78, False, .08, .3), (-1.22, .0, 1.70, True, -.1, .1), (-.42, .12, 1.88, False, .0, .0), (.42, -.05, 1.80, False, .12, .1), (1.20, .1, 1.68, True, -.12, .2), (2.0, .3, 1.83, False, -.1, .3)]
     for i, (x, y, h, w, f, d) in enumerate(ps):
         human((x, y + 1.0, 0), math.pi + f, h, dict(lh=.03, rh=-.03, ls=.16, rs=.16, la=.05, ra=.0, le=.2 if i % 2 else 1.3, re=.22, lt=-.4 if not i % 2 else 0, head=.2 * ((i % 3) - 1)), w, m)
-    area((0, 30, 4), (0, 0, 4), (24, 8), 5200, (1, .55, .30))
+    area((0, 30, 6), (0, 0, 1), (24, 8), 5200, (1, .55, .30))
     cam = camera(36, 2.8)
 
     def up(t):
@@ -680,7 +680,7 @@ def stairs():
         box((s * 2.2, 4, 3), (.2, 14, 9), wall)
         box((s * 2.08, 3.6, 2.75), (.03, 8.4, .035), mat("hl", emit=(1, .62, .32), strength=5), rot=(math.atan(.5), 0, 0))
     box((0, 9.5, 5.6), (4.2, .05, 6), mat("lt", emit=(1, .76, .50), strength=3.2, fog=False))
-    area((0, 9, 4), (0, 1, 1.5), (4, 4), 900, (1, .72, .44))
+    area((0, 9, 6), (0, 1, 1.5), (4, 4), 900, (1, .72, .44))
     m = people_mats(.4)
     ob = {"o": []}
     cam = camera(36, 2.2)
@@ -724,18 +724,18 @@ def dawn():
     wm = window_mats(.9)
     body = mat("body", (.020, .025, .038), .28, .2)
     _skyline(rnd, [(70, 9, 330, 22, 48), (130, 11, 420, 30, 78), (200, 13, 520, 40, 115), (300, 15, 700, 50, 160), (420, 17, 900, 60, 170)], wm, body, .2)
-    box((0, 300, -1), (1600, 1000, 4), mat("g", (.02, .022, .03), .4))
-    ball((60, 900, 4), 20, mat("sun", emit=(1, .66, .36), strength=22, fog=False))
+    box((0, 300, -1), (1600, 1000, 2), mat("g", (.02, .022, .03), .4))
+    ball((60, 900, 96), 20, mat("sun", emit=(1, .66, .36), strength=22, fog=False))
     l = bpy.data.lights.new("s", "SUN")
     l.energy, l.color, l.angle = 3.5, (1, .58, .32), .04
     o = bpy.data.objects.new("s", l)
     bpy.context.scene.collection.objects.link(o)
-    o.location = (36, 900, 4)
-    aim(o, (0, 0, 4))
+    o.location = (36, 900, 70)
+    aim(o, (0, 0, 0))
     cam = camera(28, 5.6)
 
     def up(t):
-        look(cam, lerp((-16, -70, 74), (6, -22, 86), t), lerp((10, 200, 4), (20, 240, 4), t), 200)
+        look(cam, lerp((-16, -70, 74), (6, -22, 86), t), lerp((10, 200, 62), (20, 240, 62), t), 200)
     return up
 
 

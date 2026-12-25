@@ -59,7 +59,7 @@ export const Captions: React.FC<{ lines: VoiceLine[] }> = ({ lines }) => {
   const { portrait } = useLayout();
   return (
     <>
-      {lines.flatMap((l) => chunk(l, portrait ? MAX.portrait : MAX.landscape)).map((c, i) => {
+      {lines.filter((l) => l.caption !== false).flatMap((l) => chunk(l, portrait ? MAX.portrait : MAX.landscape)).map((c, i) => {
         const d = Math.max(8, sec(c.to) - sec(c.from));
         return (
           <Sequence key={i} from={sec(c.from)} durationInFrames={d} name={`UT: ${c.text}`}>

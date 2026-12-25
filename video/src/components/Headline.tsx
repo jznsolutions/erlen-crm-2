@@ -53,7 +53,7 @@ const Word: React.FC<{ word: string; duration: number }> = ({ word, duration }) 
   const p = ramp(frame, 0, 9, cinematic);
   const out = ramp(frame, duration - 4, duration);
   const text = word.replace(/\.$/, "");
-  const size = Math.min(L.word, (L.width - L.margin * 1.1) / (text.length * 0.80 + 0.3));
+  const size = Math.min(L.word, (L.width * (L.portrait ? 0.88 : 0.76)) / (text.length * 0.80 + 0.3));
   return (
     <AbsoluteFill style={{ justifyContent: "center", alignItems: "center", opacity: p * (1 - out) }}>
       <AbsoluteFill style={{ backgroundColor: COLORS.black, opacity: 0.38 }} />
