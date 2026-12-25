@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestandskunden, freieEinheiten, gruppieren, imPolygon, infoZeilen, parseEonListe, parseLaufliste, type LaufVertrag, type Punkt } from "@/lib/laufliste";
+import { bestandskunden, freieEinheiten, gruppieren, imPolygon, infoZeilen, parseEonListe, parseLaufliste, type LaufVertrag, type Punkt, weltPixel } from "@/lib/laufliste";
 import { parsePastedTable } from "@/lib/partner-sync";
 
 const CSV = [
@@ -56,6 +56,10 @@ describe("Bestandskunden", () => {
 });
 
 describe("Karte", () => {
+  it("rechnet Koordinaten in Karten-Pixel um", () => {
+    expect(weltPixel([0, 0], 0)).toEqual({ x: 128, y: 128 });
+    expect(weltPixel([85.0511287798, -180], 1).y).toBeCloseTo(0, 3);
+  });
   it("fasst nahe Punkte zusammen und verliert keinen", () => {
     expect(gruppieren([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 5, y: 5 }, { x: 104, y: 0 }, { x: 300, y: 0 }], 20)).toEqual([[0, 2], [1, 3], [4]]);
   });

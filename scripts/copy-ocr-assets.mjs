@@ -17,4 +17,9 @@ for (const f of ["tesseract-core-lstm.wasm.js", "tesseract-core-simd-lstm.wasm.j
 }
 cpSync(join(deu, "4.0.0_best_int", "deu.traineddata.gz"), join(out, "lang", "deu.traineddata.gz"));
 if (!existsSync(join(out, "worker.min.js"))) throw new Error("OCR-Dateien fehlen");
+
+// Karte (MapLibre): der Hintergrund-Prozess muss als eigene Datei vom eigenen Server kommen.
+const karte = join(process.cwd(), "public", "maplibre");
+mkdirSync(karte, { recursive: true });
+cpSync(join(process.cwd(), "node_modules", "maplibre-gl", "dist", "maplibre-gl-worker.mjs"), join(karte, "worker.mjs"));
 console.log("Texterkennung bereit (public/ocr)");

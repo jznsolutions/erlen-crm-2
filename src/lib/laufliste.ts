@@ -112,6 +112,12 @@ export function gruppieren(pts: { x: number; y: number }[], radius: number): num
 
 export type Punkt = [lat: number, lon: number];
 
+/** Position auf der Weltkarte in Pixeln (Web-Mercator, 256er-Kacheln) – unabhängig von Ausschnitt und Drehung. */
+export function weltPixel([lat, lon]: Punkt, zoom: number): { x: number; y: number } {
+  const w = 256 * 2 ** zoom;
+  return { x: ((lon + 180) / 360) * w, y: (0.5 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / (2 * Math.PI)) * w };
+}
+
 /** Liegt der Punkt im gezeichneten Gebiet? (Strahlverfahren) */
 export function imPolygon([y, x]: Punkt, poly: Punkt[]): boolean {
   if (poly.length < 3) return false;
