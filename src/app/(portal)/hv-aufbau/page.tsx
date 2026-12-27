@@ -102,13 +102,13 @@ export default async function RecruitingPage() {
   const time = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: TIME_ZONE }).format(now);
 
   const budgetRow = (b: (typeof budgetList)[number]) => (
-    <li key={b.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3">
-      <div className="min-w-0 flex-1 basis-60">
+    <li key={b.id} className="flex items-start justify-between gap-4 py-3">
+      <div className="min-w-0 flex-1">
         <p className="text-sm font-medium">{b.title}</p>
         {b.note ? <p className="mt-0.5 text-xs text-muted-foreground">{b.note}</p> : null}
         {b.status === "freigegeben" ? <SpentForm id={b.id} title={b.title} cents={b.spent_cents} /> : null}
       </div>
-      <div className="flex flex-col items-end gap-1">
+      <div className="flex shrink-0 flex-col items-end gap-1">
         <span className="tabular text-sm font-medium">{b.planned_cents === null ? "–" : formatCents(b.planned_cents)}</span>
         <Badge variant={BUDGET_TONE[b.status] ?? "neutral"}>{BUDGET_LABELS[b.status] ?? b.status}</Badge>
       </div>

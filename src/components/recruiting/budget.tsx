@@ -17,7 +17,7 @@ export function SpentForm({ id, title, cents }: { id: string; title: string; cen
   return (
     <ActionForm action={setSpent} className="mt-2">
       <input type="hidden" name="id" value={id} />
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Input key={cents} name="amount" inputMode="decimal" defaultValue={cents ? (cents / 100).toFixed(2).replace(".", ",") : ""} placeholder="Bezahlt in €" aria-label={`Bezahlter Betrag für ${title}`} className="h-9 w-32" />
         <SubmitButton size="sm" variant="secondary">Eintragen</SubmitButton>
       </div>
