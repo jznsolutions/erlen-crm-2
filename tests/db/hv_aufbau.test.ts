@@ -51,6 +51,7 @@ describe("HV-Aufbau: Zugriff", () => {
       for (const call of [
         "recruiting_sync()", `recruiting_step_status('${x}', 'erledigt')`, `recruiting_budget_decide('${x}', true)`, `recruiting_budget_spent('${x}', 1)`,
         "recruiting_applicant_add('Neu Person', '0170 1234567', 'neu@example.com', 'website', null)", `recruiting_applicant_channel('${id}', 'indeed')`, `recruiting_stage_set('${id}', 'gestartet', true)`,
+        `recruiting_probetag('${id}', true)`, `recruiting_appointment_add('${id}', 'gespraech', now() + interval '1 day', 30, null)`,
       ]) await expectDbError(db, `select public.${call}`, [], /Keine Berechtigung/);
       await expectDbError(db, "insert into private.recruiting_access (user_id) values ($1)", [o.admin], /permission denied/);
       await expectDbError(db, "update public.recruiting_budget set status = 'freigegeben'", [], /permission denied/);
@@ -128,6 +129,41 @@ describe("HV-Aufbau: Bearbeiten", () => {
       await db.query("select public.recruiting_stage_set($1, 'gestartet', false)", [id]);
       expect(await stages(id)).toEqual(["bewerbung"]);
     });
+  });
+
+  it("Probetag vereinbart setzt den Status, das Gespräch bleibt beim Zurücknehmen stehen", async () => {
+    const id = await applicant("probetag@example.com");
+    const status = async () => (await one<{ status: string }>(db, "select status from public.applicants where id = $1", [id])).status;
+    await asUser(db, o.agenturleiter, async () => {
+      await db.query("select public.recruiting_probetag($1, true)", [id]);
+      expect([await status(), await stages(id)]).toEqual(["probetag", ["bewerbung", "gespraech"]]);
+      await db.query("select public.recruiting_probetag($1, false)", [id]);
+      expect([await status(), await stages(id)]).toEqual(["gespraech", ["bewerbung", "gespraech"]]);
+    });
+    await db.query("update public.applicants set status = 'angenommen' where id = $1", [id]);
+    await asUser(db, o.agenturleiter, () => expectDbError(db, "select public.recruiting_probetag($1, true)", [id], /nicht mehr geändert/));
+  });
+
+  it("Termine: keine doppelten Gespräche, Probetage parallel, keine automatische Erinnerung", async () => {
+    const [a, b] = [await applicant("termin-a@example.com"), await applicant("termin-b@example.com")];
+    const add = "select public.recruiting_appointment_add($1, $2, now() + $3::interval, $4, ' Treffpunkt ') as id";
+    await asUserKeep(db, o.agenturleiter, async () => {
+      await db.query(add, [a, "gespraech", "60 minutes", 30]);
+      await expectDbError(db, add, [b, "gespraech", "75 minutes", 30], /schon ein Gespräch/);
+      await db.query(add, [a, "probetag", "2 days", 480]);
+      await db.query(add, [b, "probetag", "2 days", 480]);
+      await expectDbError(db, add, [a, "gespraech", "-1 minutes", 30], /Zukunft/);
+      await expectDbError(db, add, [a, "gespraech", "3 days", 5], /Dauer/);
+      await expectDbError(db, add, [a, "urlaub", "3 days", 30], /Terminart/);
+    });
+    expect((await db.query("select kind, internal, message from public.bookings where applicant_id = $1 order by starts_at", [a])).rows).toEqual([
+      { kind: "gespraech", internal: true, message: "Treffpunkt" }, { kind: "probetag", internal: true, message: "Treffpunkt" },
+    ]);
+    expect(await one(db, "select status from public.applicants where id = $1", [b])).toEqual({ status: "probetag" });
+    await db.query("update public.bookings set created_at = now() - interval '1 day' where applicant_id = $1", [a]);
+    expect((await db.query("select * from public.booking_claim_reminders() where email = 'termin-a@example.com'")).rows).toEqual([]);
+    await db.query("update public.bookings set internal = false where applicant_id = $1", [a]);
+    expect((await db.query("select * from public.booking_claim_reminders() where email = 'termin-a@example.com'")).rows).toHaveLength(1);
   });
 
   it("Freigabe gilt genau einmal und nur für angefragte Ausgaben", async () => {

@@ -30,6 +30,7 @@ test.afterAll(async () => {
   await sql("delete from public.recruiting_budget where title = $1", [budget]);
   await sql("delete from public.recruiting_steps where title = $1", [step]);
   await sql("delete from public.recruiting_progress where applicant_id in (select id from public.applicants where full_name = any($1))", [[manual, viaLink]]);
+  await sql("delete from public.bookings where full_name = any($1)", [[manual, viaLink]]);
   await sql("delete from public.applicants where full_name = any($1)", [[manual, viaLink]]);
   await sql("delete from public.recruiting_progress where applicant_id is null");
 });
@@ -58,6 +59,8 @@ test("Freigeben, abhaken, Bewerber eintragen und Schritte setzen", async ({ page
   await expect(page.getByTestId("hv-ausgabe").filter({ hasText: budget })).toContainText("12,99 € bezahlt");
   await page.getByRole("tab", { name: "Kanäle" }).click();
   await expect(page.locator("li[data-channel=kleinanzeigen]")).toContainText("12,99 € ausgegeben");
+  await expect(page.getByRole("button", { name: "Bewerbungslink für Instagram kopieren" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Bewerbungslink für (Kleinanzeigen|Indeed|Agentur für Arbeit)/ })).toHaveCount(0);
 
   await mine.getByRole("checkbox", { name: new RegExp(step) }).click();
   await expect.poll(async () => (await sql("select status from public.recruiting_steps where title = $1", [step]))[0].status).toBe("erledigt");
@@ -83,6 +86,29 @@ test("Freigeben, abhaken, Bewerber eintragen und Schritte setzen", async ({ page
   await row.click();
   const detail = page.getByRole("dialog", { name: manual });
   await expect(detail.getByLabel("Kam über")).toHaveValue("indeed");
+  // Termin ohne Kalenderzugang: gespeichert wird trotzdem, der Hinweis sagt es ehrlich
+  await detail.getByRole("button", { name: "Termin eintragen" }).click();
+  const form = page.getByRole("dialog", { name: "Termin eintragen" });
+  await form.getByLabel("Art").selectOption("probetag");
+  await expect(form.getByLabel("Dauer")).toHaveValue("480");
+  await form.getByRole("button", { name: "Termin speichern" }).click();
+  await expect(form.getByText("Uhrzeit fehlt")).toBeVisible();
+  await form.getByLabel("Datum").fill(new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10));
+  await form.getByLabel("Uhrzeit").fill("09:00");
+  await form.getByLabel("Ort oder Notiz").fill("Treffpunkt Köln");
+  await form.getByRole("button", { name: "Termin speichern" }).click();
+  await expect(page.getByText(/^Termin gespeichert/)).toBeVisible();
+  await expect(detail.getByTestId("hv-termin")).toContainText("Probetag");
+  await expect(detail.getByTestId("hv-termin")).toContainText("Treffpunkt Köln");
+  const probetag = detail.getByRole("button", { name: "Probetag vereinbart" });
+  await expect(probetag).toHaveAttribute("aria-pressed", "true");
+  await detail.getByTestId("hv-termin").getByRole("button", { name: "Absagen" }).click();
+  await page.getByRole("dialog", { name: "Termin absagen?" }).getByRole("button", { name: "Absagen" }).click();
+  await expect(detail.getByTestId("hv-termin")).toHaveCount(0);
+  await probetag.click();
+  await expect(probetag).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(async () => (await sql("select status from public.applicants where full_name = $1", [manual]))[0].status).toBe("gespraech");
+
   await detail.getByRole("button", { name: "Gestartet" }).click();
   await expect(detail.getByRole("button", { name: "Gespräch geführt" })).toHaveAttribute("aria-pressed", "true");
   await detail.getByRole("button", { name: "Schließen" }).click();

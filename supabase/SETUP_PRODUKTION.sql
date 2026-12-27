@@ -12054,6 +12054,77 @@ begin
   perform private.recruiting_sync();
 end $$;
 
+-- „Probetag vereinbart“ ist der Pipeline-Status „Probetag“. Das Gespräch davor gilt als geführt.
+create function public.recruiting_probetag(p_id uuid, p_agreed boolean)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.recruiting_require();
+  if p_agreed then perform public.recruiting_stage_set(p_id, 'gespraech', true); end if;
+  update public.applicants
+     set status = case when p_agreed then 'probetag' else 'gespraech' end::public.applicant_status, handled_by = auth.uid()
+   where id = p_id and status = any (case when p_agreed then array['neu', 'kontaktiert', 'gespraech', 'probetag'] else array['probetag'] end::public.applicant_status[]);
+  if not found then raise exception 'Der Status dieser Bewerbung kann hier nicht mehr geändert werden'; end if;
+  perform private.recruiting_sync();
+end $$;
+
+-- ---------------------------------------------------------------- Termine, die wir selbst eintragen
+-- internal = von uns eingetragen statt über die Website gebucht. calendar_event_id = Eintrag im Outlook-Kalender.
+alter table public.bookings
+  add column kind text not null default 'gespraech' check (kind in ('gespraech', 'probetag')),
+  add column internal boolean not null default false,
+  add column calendar_event_id text;
+-- Gespräche dürfen sich weiterhin nicht überschneiden; Probetage laufen auch parallel.
+alter table public.bookings drop constraint bookings_no_overlap;
+alter table public.bookings add constraint bookings_no_overlap
+  exclude using gist (tstzrange(starts_at, ends_at) with &&) where (status = 'gebucht' and kind = 'gespraech');
+
+create function public.recruiting_appointment_add(p_id uuid, p_kind text, p_starts_at timestamptz, p_minutes int, p_note text)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare
+  a public.applicants;
+  v_id uuid;
+begin
+  perform private.recruiting_require();
+  select * into a from public.applicants where id = p_id and status <> 'abgelehnt';
+  if not found then raise exception 'Bewerbung nicht gefunden'; end if;
+  if p_kind is null or p_kind not in ('gespraech', 'probetag') then raise exception 'Unbekannte Terminart'; end if;
+  if p_starts_at is null or p_starts_at <= now() then raise exception 'Der Termin muss in der Zukunft liegen'; end if;
+  if p_minutes is null or p_minutes not between 15 and 720 then raise exception 'Ungültige Dauer'; end if;
+  begin
+    insert into public.bookings (kind, internal, starts_at, ends_at, full_name, email, phone, message, applicant_id)
+    values (p_kind, true, p_starts_at, p_starts_at + make_interval(mins => p_minutes), a.full_name, a.email, a.phone, nullif(trim(p_note), ''), a.id)
+    returning id into v_id;
+  exception when exclusion_violation then
+    raise exception 'Zu dieser Zeit gibt es schon ein Gespräch';
+  end;
+  if p_kind = 'probetag' then
+    if a.status <> 'angenommen' then perform public.recruiting_probetag(p_id, true); end if;
+  else
+    update public.applicants set status = 'gespraech', handled_by = auth.uid() where id = p_id and status in ('neu', 'kontaktiert');
+  end if;
+  return v_id;
+end $$;
+
+-- Automatische Erinnerungen an Bewerber nur für Buchungen über die Website (sonst unverändert)
+create or replace function public.booking_claim_reminders()
+returns table (id uuid, starts_at timestamptz, ends_at timestamptz, full_name text, email text, phone text, cancel_token_hash text)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_minutes int := coalesce((select (value ->> 'reminder_minutes')::int from public.organization_settings where key = 'booking'), 120);
+begin
+  return query
+    update public.bookings b set reminder_sent_at = now()
+     where b.status = 'gebucht' and b.reminder_sent_at is null and not b.internal
+       and b.starts_at > now() and b.starts_at <= now() + make_interval(mins => v_minutes)
+       -- Kurzfristige Buchungen (innerhalb des Erinnerungsfensters) erhalten keine zusätzliche Erinnerung
+       and b.created_at < b.starts_at - make_interval(mins => v_minutes)
+    returning b.id, b.starts_at, b.ends_at, b.full_name, b.email, b.phone, b.cancel_token_hash;
+end;
+$$;
+
 -- ---------------------------------------------------------------- Rechte
 revoke execute on function
   private.recruiting_allowed(uuid), private.recruiting_require(), private.recruiting_channel(text, uuid),
@@ -12061,14 +12132,16 @@ revoke execute on function
   public.recruiting_access(), public.recruiting_sync(), public.recruiting_step_status(uuid, text),
   public.recruiting_budget_decide(uuid, boolean), public.recruiting_budget_spent(uuid, int),
   public.recruiting_applicant_add(text, text, text, text, text), public.recruiting_applicant_channel(uuid, text),
-  public.recruiting_stage_set(uuid, text, boolean)
+  public.recruiting_stage_set(uuid, text, boolean), public.recruiting_probetag(uuid, boolean),
+  public.recruiting_appointment_add(uuid, text, timestamptz, int, text)
   from public, anon, authenticated;
 grant execute on function private.recruiting_allowed(uuid) to authenticated, service_role;
 grant execute on function
   public.recruiting_access(), public.recruiting_sync(), public.recruiting_step_status(uuid, text),
   public.recruiting_budget_decide(uuid, boolean), public.recruiting_budget_spent(uuid, int),
   public.recruiting_applicant_add(text, text, text, text, text), public.recruiting_applicant_channel(uuid, text),
-  public.recruiting_stage_set(uuid, text, boolean)
+  public.recruiting_stage_set(uuid, text, boolean), public.recruiting_probetag(uuid, boolean),
+  public.recruiting_appointment_add(uuid, text, timestamptz, int, text)
   to authenticated;
 
 -- ---------------------------------------------------------------- Startinhalte (Stand 27.12.2026)

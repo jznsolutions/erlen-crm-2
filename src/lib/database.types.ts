@@ -101,14 +101,14 @@ isOneToOne: false
                   ]
                 },"bookings": {
                   Row: {
-                    "applicant_id": string | null,"cancel_reason": string | null,"cancel_token_hash": string | null,"cancelled_at": string | null,"created_at": string,"email": string,"ends_at": string,"full_name": string,"id": string,"message": string | null,"phone": string,"reminder_sent_at": string | null,"starts_at": string,"status": Database["public"]['Enums']["booking_status"]
+                    "applicant_id": string | null,"calendar_event_id": string | null,"cancel_reason": string | null,"cancel_token_hash": string | null,"cancelled_at": string | null,"created_at": string,"email": string,"ends_at": string,"full_name": string,"id": string,"internal": boolean,"kind": string,"message": string | null,"phone": string,"reminder_sent_at": string | null,"starts_at": string,"status": Database["public"]['Enums']["booking_status"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "applicant_id"?: string | null,"cancel_reason"?: string | null,"cancel_token_hash"?: string | null,"cancelled_at"?: string | null,"created_at"?: string,"email": string,"ends_at": string,"full_name": string,"id"?: string,"message"?: string | null,"phone": string,"reminder_sent_at"?: string | null,"starts_at": string,"status"?: Database["public"]['Enums']["booking_status"]
+                    "applicant_id"?: string | null,"calendar_event_id"?: string | null,"cancel_reason"?: string | null,"cancel_token_hash"?: string | null,"cancelled_at"?: string | null,"created_at"?: string,"email": string,"ends_at": string,"full_name": string,"id"?: string,"internal"?: boolean,"kind"?: string,"message"?: string | null,"phone": string,"reminder_sent_at"?: string | null,"starts_at": string,"status"?: Database["public"]['Enums']["booking_status"]
                   }
                   Update: {
-                    "applicant_id"?: string | null,"cancel_reason"?: string | null,"cancel_token_hash"?: string | null,"cancelled_at"?: string | null,"created_at"?: string,"email"?: string,"ends_at"?: string,"full_name"?: string,"id"?: string,"message"?: string | null,"phone"?: string,"reminder_sent_at"?: string | null,"starts_at"?: string,"status"?: Database["public"]['Enums']["booking_status"]
+                    "applicant_id"?: string | null,"calendar_event_id"?: string | null,"cancel_reason"?: string | null,"cancel_token_hash"?: string | null,"cancelled_at"?: string | null,"created_at"?: string,"email"?: string,"ends_at"?: string,"full_name"?: string,"id"?: string,"internal"?: boolean,"kind"?: string,"message"?: string | null,"phone"?: string,"reminder_sent_at"?: string | null,"starts_at"?: string,"status"?: Database["public"]['Enums']["booking_status"]
                   }
                   Relationships: [
                     {
@@ -2250,11 +2250,17 @@ isOneToOne: false
 "recruiting_applicant_channel":
 { Args: { "p_channel": string,"p_id": string }; Returns: undefined
                            },
+"recruiting_appointment_add":
+{ Args: { "p_id": string,"p_kind": string,"p_minutes": number,"p_note": string,"p_starts_at": string }; Returns: string
+                           },
 "recruiting_budget_decide":
 { Args: { "p_approve": boolean,"p_id": string }; Returns: undefined
                            },
 "recruiting_budget_spent":
 { Args: { "p_cents": number,"p_id": string }; Returns: undefined
+                           },
+"recruiting_probetag":
+{ Args: { "p_agreed": boolean,"p_id": string }; Returns: undefined
                            },
 "recruiting_stage_set":
 { Args: { "p_id": string,"p_reached": boolean,"p_stage": string }; Returns: undefined

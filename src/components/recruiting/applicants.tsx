@@ -1,14 +1,17 @@
 "use client";
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { Check, ChevronRight, Mail, Phone, UserPlus } from "lucide-react";
+import { CalendarPlus, Check, ChevronRight, Mail, Phone, UserPlus } from "lucide-react";
 import { toast } from "sonner";
-import { addApplicant, setApplicantChannel, setStage } from "@/app/(portal)/hv-aufbau/actions";
+import { cancelBooking } from "@/app/(portal)/termine/actions";
+import { addApplicant, addAppointment, setApplicantChannel, setProbetag, setStage } from "@/app/(portal)/hv-aufbau/actions";
+import { ConfirmAction } from "@/components/forms";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/input";
 import { Alert } from "@/components/ui/misc";
 import type { ActionResult } from "@/lib/actions";
+import type { ApplicantStatus } from "@/lib/applicants";
 import { formatShortDate } from "@/lib/format";
 import type { NextStep, Stage } from "@/lib/recruiting";
 import { cn } from "@/lib/utils";
@@ -23,10 +26,13 @@ export type RecruitingApplicant = {
   referred: boolean;
   /** erreichte Schritte; true = ergibt sich aus dem CRM */
   stages: Partial<Record<Stage, boolean>>;
+  status: ApplicantStatus;
+  /** kommende Termine; internal = von uns eingetragen statt über die Website gebucht */
+  appointments: { id: string; kind: string; when: string; note: string | null; internal: boolean }[];
   next: NextStep | null;
 };
 
-const TOGGLES = [["gespraech", "Gespräch geführt"], ["gestartet", "Gestartet"]] as const;
+const KINDS: Record<string, string> = { gespraech: "Gespräch", probetag: "Probetag" };
 const SHORT = 5;
 
 /** Kurze Liste; alles Weitere (Anrufen, Kanal, Fortschritt) öffnet sich beim Antippen. */
@@ -41,7 +47,7 @@ export function ApplicantRows({ applicants, channels, today }: { applicants: Rec
       if (!r.ok) toast.error(r.error);
       else if (r.message) toast.success(r.message);
     });
-  const due = (n: NextStep) => (n.due < today ? "überfällig" : n.due === today ? "heute" : `bis ${formatShortDate(n.due)}`);
+  const due = (n: NextStep) => (n.due < today ? "überfällig" : n.due === today ? "heute" : `${n.on ? "am" : "bis"} ${formatShortDate(n.due)}`);
 
   return (
     <>
@@ -69,27 +75,47 @@ export function ApplicantRows({ applicants, channels, today }: { applicants: Rec
                 <Button asChild className="h-12"><a href={`tel:${open.phone}`}><Phone />Anrufen</a></Button>
                 <Button asChild variant="secondary" className="h-12"><a href={`mailto:${open.email}`}><Mail />E-Mail</a></Button>
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                {TOGGLES.map(([stage, label]) => {
-                  const reached = stage in open.stages;
-                  const auto = open.stages[stage] === true;
-                  return (
-                    <button
-                      key={stage}
-                      type="button"
-                      aria-pressed={reached}
-                      disabled={pending || auto}
-                      onClick={() => run(() => setStage(open.id, stage, !reached))}
-                      className={cn(
-                        "inline-flex h-12 items-center justify-center gap-1.5 rounded-xl border px-2 text-sm font-medium transition-colors",
-                        reached ? "border-success/30 bg-success-soft text-success" : "border-white/10 text-muted-foreground hover:border-[#818cf8]/60 hover:text-foreground",
-                      )}
-                    >
-                      {reached ? <Check className="size-4" /> : null}{label}
-                    </button>
-                  );
-                })}
+              <div className="space-y-2" role="group" aria-label="Fortschritt">
+                {([
+                  { label: "Gespräch geführt", on: "gespraech" in open.stages, locked: open.stages.gespraech === true, set: (v: boolean) => setStage(open.id, "gespraech", v) },
+                  { label: "Probetag vereinbart", on: open.status === "probetag", locked: open.status === "angenommen", set: (v: boolean) => setProbetag(open.id, v) },
+                  { label: "Gestartet", on: "gestartet" in open.stages, locked: open.stages.gestartet === true, set: (v: boolean) => setStage(open.id, "gestartet", v) },
+                ]).map((t) => (
+                  <button
+                    key={t.label}
+                    type="button"
+                    aria-pressed={t.on}
+                    disabled={pending || t.locked}
+                    onClick={() => run(() => t.set(!t.on))}
+                    className={cn(
+                      "flex h-12 w-full items-center gap-3 rounded-xl border px-4 text-left text-sm font-medium transition-colors",
+                      t.on ? "border-success/30 bg-success-soft text-success" : "border-white/10 text-muted-foreground hover:border-[#818cf8]/60 hover:text-foreground",
+                    )}
+                  >
+                    <span className={cn("grid size-5 shrink-0 place-items-center rounded-full border", t.on ? "border-success" : "border-white/25")}>{t.on ? <Check className="size-3.5" /> : null}</span>
+                    {t.label}
+                  </button>
+                ))}
               </div>
+              {open.appointments.length ? (
+                <ul className="divide-y rounded-xl border px-4">
+                  {open.appointments.map((t) => (
+                    <li key={t.id} data-testid="hv-termin" className="flex min-h-14 items-center justify-between gap-3 py-2">
+                      <div className="min-w-0"><p className="text-sm font-medium">{KINDS[t.kind]}, {t.when}</p>{t.note ? <p className="truncate text-xs text-muted-foreground">{t.note}</p> : null}</div>
+                      <ConfirmAction
+                        action={cancelBooking}
+                        hidden={{ id: t.id }}
+                        title="Termin absagen?"
+                        description={t.internal ? "Der Termin verschwindet auch aus dem Kalender. Der Bewerber bekommt keine automatische E-Mail, sag bitte selbst Bescheid." : "Der Bewerber hat selbst gebucht und erhält eine Absage per E-Mail."}
+                        confirmLabel="Absagen"
+                        tone="danger"
+                        trigger={<Button variant="ghost" className="h-11 shrink-0 text-muted-foreground">Absagen</Button>}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              <AddAppointment key={open.id} applicant={open} today={today} />
               <Field label="Kam über" htmlFor="hv-row-channel" hint={open.referred ? "Kam über einen Empfehlungslink." : undefined}>
                 <Select id="hv-row-channel" value={open.channel} disabled={open.referred || pending} onChange={(e) => { const v = e.target.value; run(() => setApplicantChannel(open.id, v)); }} className="h-12">
                   {channels.map((c) => <option key={c.key} value={c.key}>{c.name}</option>)}
@@ -101,6 +127,48 @@ export function ApplicantRows({ applicants, channels, today }: { applicants: Rec
         ) : null}
       </Dialog>
     </>
+  );
+}
+
+const DURATIONS = [[30, "30 Minuten"], [60, "1 Stunde"], [120, "2 Stunden"], [240, "4 Stunden"], [480, "8 Stunden"]] as const;
+
+function AddAppointment({ applicant, today }: { applicant: RecruitingApplicant; today: string }) {
+  const [open, setOpen] = useState(false);
+  const suggested = "gespraech" in applicant.stages ? "probetag" : "gespraech";
+  const [kind, setKind] = useState<string>(suggested);
+  const [pending, start] = useTransition();
+  const [result, setResult] = useState<ActionResult | null>(null);
+  const failed = result && !result.ok ? result : null;
+  const e = failed?.fieldErrors ?? {};
+  const submit = (ev: React.FormEvent<HTMLFormElement>) => {
+    ev.preventDefault();
+    const fd = new FormData(ev.currentTarget);
+    start(async () => {
+      const r = await addAppointment(null, fd);
+      setResult(r);
+      if (!r.ok) return;
+      toast.success(r.message);
+      setOpen(false);
+    });
+  };
+  return (
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); setResult(null); setKind(suggested); }}>
+      <DialogTrigger asChild><Button variant="secondary" className="h-12 w-full"><CalendarPlus />Termin eintragen</Button></DialogTrigger>
+      <DialogContent title="Termin eintragen" description={`Mit ${applicant.full_name}. Wird im Portal und im Kalender gespeichert.`}>
+        <form onSubmit={submit} noValidate className="space-y-4">
+          {failed ? <Alert tone="danger">{failed.error}</Alert> : null}
+          <input type="hidden" name="id" value={applicant.id} />
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Art" htmlFor="hv-t-kind"><Select id="hv-t-kind" name="kind" value={kind} onChange={(ev) => setKind(ev.target.value)} className="h-12">{Object.entries(KINDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Field>
+            <Field label="Dauer" htmlFor="hv-t-minutes" error={e.minutes}><Select key={kind} id="hv-t-minutes" name="minutes" defaultValue={kind === "probetag" ? 480 : 30} className="h-12">{DURATIONS.map(([m, l]) => <option key={m} value={m}>{l}</option>)}</Select></Field>
+            <Field label="Datum" htmlFor="hv-t-date" error={e.date}><Input id="hv-t-date" name="date" type="date" min={today} required className="h-12" /></Field>
+            <Field label="Uhrzeit" htmlFor="hv-t-time" error={e.time}><Input id="hv-t-time" name="time" type="time" required className="h-12" /></Field>
+          </div>
+          <Field label="Ort oder Notiz (optional)" htmlFor="hv-t-note" error={e.note}><Input id="hv-t-note" name="note" maxLength={200} className="h-12" /></Field>
+          <Button type="submit" disabled={pending} className="h-12 w-full">{pending ? "Wird gespeichert …" : "Termin speichern"}</Button>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 

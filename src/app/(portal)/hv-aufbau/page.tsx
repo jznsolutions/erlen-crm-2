@@ -5,7 +5,7 @@ import { hasRecruitingAccess } from "@/lib/recruiting-access";
 import { countStages, currentGoal, LINK_SOURCES, monthBudget, nextStep, type Stage } from "@/lib/recruiting";
 import { startOfMonth, todayBerlin, TIME_ZONE } from "@/lib/dates";
 import { siteUrl } from "@/lib/env";
-import { formatCents, formatDate, formatNumber, formatShortDate } from "@/lib/format";
+import { formatCents, formatDate, formatDateTime, formatNumber, formatShortDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -34,7 +34,7 @@ export default async function RecruitingPage() {
     supabase.from("recruiting_steps").select("id, title, owner, due_on, note").neq("status", "erledigt").order("due_on").order("created_at").order("title"),
     supabase.from("recruiting_progress").select("applicant_id, stage, channel, auto").limit(10000),
     supabase.from("applicants").select("id, full_name, phone, email, status, created_at, updated_at, referred_by").neq("status", "abgelehnt").order("created_at", { ascending: false }).limit(500),
-    supabase.from("bookings").select("applicant_id, starts_at").eq("status", "gebucht").not("applicant_id", "is", null).order("starts_at"),
+    supabase.from("bookings").select("id, applicant_id, starts_at, ends_at, kind, internal, message").eq("status", "gebucht").not("applicant_id", "is", null).order("starts_at"),
   ]);
   const failed = syncError ?? [channels, goals, months, budget, steps, progress, applicants, bookings].find((r) => r.error)?.error;
   if (failed) throw new Error(`HV-Aufbau: ${failed.message}`);
@@ -60,8 +60,6 @@ export default async function RecruitingPage() {
     const entry = byApplicant.get(a.id);
     if (!entry) return [];
     const own = (bookings.data ?? []).filter((b) => b.applicant_id === a.id);
-    const upcoming = own.find((b) => new Date(b.starts_at) > now)?.starts_at ?? null;
-    const past = own.filter((b) => new Date(b.starts_at) <= now).at(-1)?.starts_at ?? null;
     return [{
       id: a.id,
       full_name: a.full_name,
@@ -70,7 +68,11 @@ export default async function RecruitingPage() {
       channel: entry.channel,
       referred: a.referred_by !== null,
       stages: entry.stages,
-      next: nextStep({ ...a, next_booking: upcoming, last_booking: past }, new Set(Object.keys(entry.stages))),
+      status: a.status,
+      appointments: own
+        .filter((b) => new Date(b.ends_at) > now)
+        .map((b) => ({ id: b.id, kind: b.kind, when: formatDateTime(b.starts_at), note: b.internal ? b.message : null, internal: b.internal })),
+      next: nextStep({ ...a, bookings: own }, new Set(Object.keys(entry.stages)), now),
     }];
   });
   // Dringendstes zuerst, Fertige ans Ende
@@ -96,7 +98,7 @@ export default async function RecruitingPage() {
       if (spent) parts.push(`${formatCents(spent)} ausgegeben`);
       return { key: c.key, name: c.name, n: n.bewerbung, summary: parts.join(", "), url: (LINK_SOURCES as readonly string[]).includes(c.key) ? `${siteUrl()}/?quelle=${c.key}#bewerben` : null };
     })
-    .filter((c) => c.url || c.n)
+    .filter((c) => c.url || c.n || c.key !== "sonstiges")
     .sort((a, b) => b.n - a.n);
 
   return (
@@ -152,7 +154,7 @@ export default async function RecruitingPage() {
             label: "Kanäle",
             content: (
               <Card className="p-5 pt-3">
-                <p className="py-1 text-xs text-muted-foreground">Teile je Kanal den eigenen Link, dann zählt jede Bewerbung richtig.</p>
+                <p className="py-1 text-xs text-muted-foreground">Links gibt es für eure eigenen Kanäle. Bei Jobbörsen wählst du den Kanal beim Bewerber aus.</p>
                 <ChannelRows rows={channelRows} />
               </Card>
             ),

@@ -39,7 +39,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
   const supabase = await createClient();
   const showPast = params.ansicht === "vergangen";
   const now = new Date().toISOString();
-  let q = supabase.from("bookings").select("id, starts_at, ends_at, full_name, email, phone, message, status, cancel_reason, applicant_id, reminder_sent_at").limit(200);
+  let q = supabase.from("bookings").select("id, starts_at, ends_at, full_name, email, phone, message, status, cancel_reason, applicant_id, reminder_sent_at, kind, internal").limit(200);
   q = showPast ? q.lt("starts_at", now).order("starts_at", { ascending: false }) : q.gte("starts_at", now).order("starts_at");
   const [{ data: bookings }, { data: avail }, { data: blocks }, { data: cfgRow }, jobActive] = await Promise.all([
     q,
@@ -77,7 +77,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
               <TBody>
                 {bookings.map((b) => (
                   <TR key={b.id}>
-                    <TD className="whitespace-nowrap font-medium tabular">{formatDateTime(b.starts_at)}</TD>
+                    <TD className="whitespace-nowrap font-medium tabular">{formatDateTime(b.starts_at)}{b.kind === "probetag" ? <p className="text-xs font-normal text-muted-foreground">Probetag</p> : null}</TD>
                     <TD><p className="font-medium">{b.full_name}</p>{b.message ? <p className="max-w-64 truncate text-xs text-muted-foreground" title={b.message}>{b.message}</p> : null}</TD>
                     <TD className="text-sm"><a className="hover:underline" href={`mailto:${b.email}`}>{b.email}</a><br /><a className="text-muted-foreground hover:underline" href={`tel:${b.phone}`}>{b.phone}</a></TD>
                     <TD>
@@ -89,7 +89,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
                       <div className="flex justify-end gap-1">
                         {b.applicant_id ? <Button asChild size="sm" variant="ghost"><Link href="/bewerber">Bewerbung</Link></Button> : null}
                         {manage && b.status === "gebucht" && !showPast ? (
-                          <ConfirmAction action={cancelBooking} hidden={{ id: b.id }} title="Termin absagen?" description="Der Bewerber erhält eine Absage per E-Mail; der Zeitpunkt wird wieder frei." confirmLabel="Absagen" tone="danger" reason={{ label: "Grund (optional, nur intern)" }} trigger={<Button size="sm" variant="ghost">Absagen</Button>} />
+                          <ConfirmAction action={cancelBooking} hidden={{ id: b.id }} title="Termin absagen?" description={b.internal ? "Der Bewerber bekommt keine automatische E-Mail. Bitte sag selbst Bescheid." : "Der Bewerber erhält eine Absage per E-Mail; der Zeitpunkt wird wieder frei."} confirmLabel="Absagen" tone="danger" reason={{ label: "Grund (optional, nur intern)" }} trigger={<Button size="sm" variant="ghost">Absagen</Button>} />
                         ) : null}
                       </div>
                     </TD>

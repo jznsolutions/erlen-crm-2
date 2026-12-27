@@ -7,7 +7,7 @@ const goals = [goal("2027-01-25"), goal("2027-02-28"), goal("2027-03-31")];
 describe("HV-Aufbau", () => {
   it("nimmt nur bekannte Kanäle aus dem Link", () => {
     expect(linkSource(" Instagram ")).toBe("instagram");
-    for (const v of ["empfehlung", "terminbuchung", "<script>", "", null, undefined, 5]) expect(linkSource(v)).toBeNull();
+    for (const v of ["kleinanzeigen", "indeed", "arbeitsagentur", "empfehlung", "terminbuchung", "<script>", "", null, undefined, 5]) expect(linkSource(v)).toBeNull();
   });
 
   it("wählt die laufende Etappe, am Stichtag selbst noch die alte", () => {
@@ -35,14 +35,22 @@ describe("HV-Aufbau", () => {
   });
 
   it("schlägt den nächsten Schritt mit Frist vor", () => {
-    const a = { status: "neu" as const, created_at: "2027-01-04T09:00:00Z", updated_at: "2027-01-05T09:00:00Z", next_booking: null, last_booking: null };
+    const now = new Date("2027-01-06T12:00:00Z");
+    const a = { status: "neu" as const, created_at: "2027-01-04T09:00:00Z", updated_at: "2027-01-05T09:00:00Z", bookings: [] };
+    const at = (starts_at: string, kind = "gespraech") => ({ bookings: [{ kind, starts_at }] });
     const none = new Set<string>();
-    expect(nextStep(a, none)).toEqual({ text: "Antworten und Termin anbieten", due: "2027-01-04" });
-    expect(nextStep({ ...a, status: "kontaktiert" }, none)).toEqual({ text: "Nachfassen", due: "2027-01-07" });
-    expect(nextStep({ ...a, next_booking: "2027-01-08T23:30:00Z" }, none)).toEqual({ text: "Gespräch führen", due: "2027-01-09" });
-    expect(nextStep({ ...a, last_booking: "2027-01-06T10:00:00Z" }, none)?.text).toBe("Hat das Gespräch stattgefunden?");
-    expect(nextStep(a, new Set(["gespraech"]))?.text).toBe("Zusagen oder absagen");
-    expect(nextStep(a, new Set(["gespraech", "gestartet"]))).toBeNull();
-    expect(nextStep({ ...a, status: "abgelehnt" }, none)).toBeNull();
+    const talked = new Set(["gespraech"]);
+    expect(nextStep(a, none, now)).toEqual({ text: "Antworten und Termin anbieten", due: "2027-01-04" });
+    expect(nextStep({ ...a, status: "kontaktiert" }, none, now)).toEqual({ text: "Nachfassen", due: "2027-01-07" });
+    expect(nextStep({ ...a, ...at("2027-01-08T23:30:00Z") }, none, now)).toEqual({ text: "Gespräch führen", due: "2027-01-09", on: true });
+    expect(nextStep({ ...a, ...at("2027-01-06T10:00:00Z") }, none, now)?.text).toBe("Hat das Gespräch stattgefunden?");
+    expect(nextStep(a, talked, now)?.text).toBe("Probetag vereinbaren oder absagen");
+    const p = { ...a, status: "probetag" as const };
+    expect(nextStep(p, talked, now)?.text).toBe("Termin für den Probetag eintragen");
+    expect(nextStep({ ...p, ...at("2027-01-08T08:00:00Z", "probetag") }, talked, now)).toEqual({ text: "Probetag", due: "2027-01-08", on: true });
+    expect(nextStep({ ...p, ...at("2027-01-05T08:00:00Z", "probetag") }, talked, now)).toEqual({ text: "Zusagen oder absagen", due: "2027-01-07" });
+    expect(nextStep({ ...a, status: "angenommen" }, talked, now)?.text).toBe("Unterlagen und Einarbeitung");
+    expect(nextStep(a, new Set(["gespraech", "gestartet"]), now)).toBeNull();
+    expect(nextStep({ ...a, status: "abgelehnt" }, none, now)).toBeNull();
   });
 });
