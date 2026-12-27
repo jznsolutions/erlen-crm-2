@@ -22,14 +22,13 @@ const sql = async (q: string, p: unknown[] = []) => {
 test.beforeAll(async () => {
   await sql("insert into private.recruiting_access (user_id) select id from public.profiles where email = 'admin@erlen.local' on conflict do nothing");
   await sql("update public.profiles set role_id = (select id from public.roles where key = 'admin') where email = 'leitung@erlen.local'");
-  await sql("insert into public.recruiting_budget (title, month, status, planned_cents, channel) values ($1, '2027-02-01', 'angefragt', 2649, 'kleinanzeigen')", [budget]);
+  await sql("insert into public.recruiting_budget (title, month, status, planned_cents, channel) values ($1, (select min(month) from public.recruiting_months where month >= date_trunc('month', now())), 'angefragt', 2649, 'kleinanzeigen')", [budget]);
   await sql("insert into public.recruiting_steps (title, owner, due_on) values ($1, 'leon', '2026-01-01')", [step]);
 });
 test.afterAll(async () => {
   await sql("update public.profiles set role_id = (select id from public.roles where key = 'agenturleiter') where email = 'leitung@erlen.local'");
   await sql("delete from public.recruiting_budget where title = $1", [budget]);
   await sql("delete from public.recruiting_steps where title = $1", [step]);
-  await sql("delete from public.recruiting_log where text like $1", [`%${budget}%`]);
   await sql("delete from public.recruiting_progress where applicant_id in (select id from public.applicants where full_name = any($1))", [[manual, viaLink]]);
   await sql("delete from public.applicants where full_name = any($1)", [[manual, viaLink]]);
   await sql("delete from public.recruiting_progress where applicant_id is null");
@@ -49,15 +48,23 @@ test("Freigeben, abhaken, Bewerber eintragen und Schritte setzen", async ({ page
   await page.getByRole("link", { name: "HV-Aufbau" }).click();
   const mine = page.getByTestId("hv-bei-dir");
 
-  await mine.getByRole("listitem").filter({ hasText: budget }).getByRole("button", { name: "Freigeben" }).click();
+  await mine.getByTestId("hv-freigabe").filter({ hasText: budget }).getByRole("button", { name: "Freigeben" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Freigeben" }).click();
-  await expect(page.getByText(`Freigegeben: ${budget} (26,49 €)`)).toBeVisible();
-  await page.getByLabel(`Bezahlter Betrag für ${budget}`).fill("12,99");
-  await page.locator("li").filter({ hasText: budget }).getByRole("button", { name: "Eintragen" }).click();
-  await expect(page.locator("tr[data-channel=kleinanzeigen]")).toContainText("12,99 €");
+  await expect(mine.getByText(budget)).toHaveCount(0);
+  await page.getByRole("tab", { name: "Budget" }).click();
+  await page.getByRole("button", { name: `Bezahlten Betrag für ${budget} eintragen` }).click();
+  await page.getByLabel("Betrag in Euro").fill("12,99");
+  await page.getByRole("dialog").getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByTestId("hv-ausgabe").filter({ hasText: budget })).toContainText("12,99 € bezahlt");
+  await page.getByRole("tab", { name: "Kanäle" }).click();
+  await expect(page.locator("li[data-channel=kleinanzeigen]")).toContainText("12,99 € ausgegeben");
 
-  await mine.getByRole("checkbox", { name: new RegExp(step) }).check();
+  await mine.getByRole("checkbox", { name: new RegExp(step) }).click();
   await expect.poll(async () => (await sql("select status from public.recruiting_steps where title = $1", [step]))[0].status).toBe("erledigt");
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(mine.getByRole("checkbox", { name: new RegExp(step) })).toBeEnabled();
+  await expect.poll(async () => (await sql("select status from public.recruiting_steps where title = $1", [step]))[0].status).toBe("offen");
+  await page.getByRole("tab", { name: "Bewerber" }).click();
 
   await page.getByRole("button", { name: "Bewerber eintragen" }).click();
   const dialog = page.getByRole("dialog");
@@ -73,10 +80,13 @@ test("Freigeben, abhaken, Bewerber eintragen und Schritte setzen", async ({ page
 
   const row = page.getByTestId("hv-bewerber").filter({ hasText: manual });
   await expect(row).toContainText("Antworten und Termin anbieten");
-  await expect(row.getByLabel(`Kanal von ${manual}`)).toHaveValue("indeed");
-  await row.getByRole("button", { name: "Vertrag" }).click();
-  await expect(row.getByRole("button", { name: "Gespräch geführt" })).toHaveAttribute("aria-pressed", "true");
-  await expect(row).toContainText("Unterlagen und Einarbeitung");
+  await row.click();
+  const detail = page.getByRole("dialog", { name: manual });
+  await expect(detail.getByLabel("Kam über")).toHaveValue("indeed");
+  await detail.getByRole("button", { name: "Gestartet" }).click();
+  await expect(detail.getByRole("button", { name: "Gespräch geführt" })).toHaveAttribute("aria-pressed", "true");
+  await detail.getByRole("button", { name: "Schließen" }).click();
+  await expect(row).toContainText("Gestartet");
 });
 
 test("Bewerbung über einen Kanal-Link erscheint live beim richtigen Kanal", async ({ page, browser }) => {
@@ -96,5 +106,8 @@ test("Bewerbung über einen Kanal-Link erscheint live beim richtigen Kanal", asy
   await context.close();
 
   // ohne Neuladen: die Seite holt neue Zahlen selbst
-  await expect(page.getByLabel(`Kanal von ${viaLink}`)).toHaveValue("instagram", { timeout: 40_000 });
+  const row = page.getByTestId("hv-bewerber").filter({ hasText: viaLink });
+  await expect(row).toBeVisible({ timeout: 40_000 });
+  await row.click();
+  await expect(page.getByLabel("Kam über")).toHaveValue("instagram");
 });

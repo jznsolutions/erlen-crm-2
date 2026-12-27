@@ -11835,7 +11835,6 @@ create table public.recruiting_goals (
   due_on date primary key,
   applications int not null check (applications >= 0),
   interviews int not null check (interviews >= 0),
-  contracts int not null check (contracts >= 0),
   started int not null check (started >= 0)
 );
 
@@ -11872,28 +11871,12 @@ create table public.recruiting_steps (
   created_at timestamptz not null default now()
 );
 
-create table public.recruiting_levels (
-  sort_order int primary key,
-  level text not null,
-  trigger_text text not null,
-  cost_cents int not null default 0,
-  action text not null
-);
-
-create table public.recruiting_log (
-  id uuid primary key default gen_random_uuid(),
-  created_at timestamptz not null default now(),
-  author text not null check (author in ('leon', 'claude')),
-  text text not null check (char_length(text) between 2 and 1000)
-);
-create index recruiting_log_created_idx on public.recruiting_log (created_at desc);
-
 -- Erreichte Schritte je Bewerbung, ohne Personendaten: Die Zahlen bleiben richtig,
 -- auch wenn eine Bewerbung nach dem Löschkonzept entfernt wird.
 create table public.recruiting_progress (
   id uuid primary key default gen_random_uuid(),
   applicant_id uuid references public.applicants (id) on delete set null,
-  stage text not null check (stage in ('bewerbung', 'gespraech', 'vertrag', 'gestartet')),
+  stage text not null check (stage in ('bewerbung', 'gespraech', 'gestartet')),
   channel text not null default 'sonstiges' references public.recruiting_channels (key) on update cascade,
   reached_on date not null,
   auto boolean not null default true,
@@ -11904,7 +11887,7 @@ alter table private.recruiting_access enable row level security;
 do $$
 declare t text;
 begin
-  foreach t in array array['channels', 'goals', 'months', 'budget', 'steps', 'levels', 'log', 'progress'] loop
+  foreach t in array array['channels', 'goals', 'months', 'budget', 'steps', 'progress'] loop
     execute format('alter table public.recruiting_%s enable row level security', t);
     execute format('create policy recruiting_%1$s_select on public.recruiting_%1$s for select to authenticated using ((select private.recruiting_allowed((select auth.uid()))))', t);
     execute format('revoke all on public.recruiting_%s from anon, authenticated', t);
@@ -11926,8 +11909,7 @@ $$;
 /* Leitet die Schritte aus dem ab, was im CRM passiert:
    bewerbung – Eingang ab Projektstart (27.12.2026)
    gespraech – Bewerbung steht auf „Probetag“ oder „Eingestellt“
-   vertrag   – digitaler Vertrag unterschrieben (über die Einladung der Bewerbung)
-   gestartet – erste bestätigte Leistung im Bereich Leads
+   gestartet – erste bestätigte Leistung im Bereich Leads (über die Einladung der Bewerbung)
    Von Hand gesetzte Schritte (auto = false) bleiben; spätere Schritte setzen frühere voraus. */
 create function private.recruiting_soll()
 returns table (applicant_id uuid, stage text, reached_on date)
@@ -11945,21 +11927,18 @@ language sql stable security definer set search_path = '' as $$
     union all
     select id, 2, (now() at time zone 'Europe/Berlin')::date from a where status in ('probetag', 'angenommen')
     union all
-    select p.id, 3, (c.signed_at at time zone 'Europe/Berlin')::date
-      from person p join public.contract_requests c on c.user_id = p.user_id and c.status = 'unterschrieben'
-    union all
-    select p.id, 4, r.occurred_on
+    select p.id, 3, r.occurred_on
       from person p
       join public.performance_records r on r.user_id = p.user_id and r.status = 'bestaetigt'
       join public.products pr on pr.id = r.product_id
       join public.business_areas ba on ba.id = pr.area_id and ba.key = 'leads'
     union all
-    select g.applicant_id, array_position(array['bewerbung', 'gespraech', 'vertrag', 'gestartet'], g.stage), g.reached_on
+    select g.applicant_id, array_position(array['bewerbung', 'gespraech', 'gestartet'], g.stage), g.reached_on
       from public.recruiting_progress g join a on a.id = g.applicant_id
      where not g.auto
   )
-  select e.id, (array['bewerbung', 'gespraech', 'vertrag', 'gestartet'])[n.nr], min(e.am)
-    from erreicht e cross join generate_series(1, 4) n(nr)
+  select e.id, (array['bewerbung', 'gespraech', 'gestartet'])[n.nr], min(e.am)
+    from erreicht e cross join generate_series(1, 3) n(nr)
    where n.nr <= e.nr
    group by e.id, n.nr;
 $$;
@@ -12016,17 +11995,12 @@ end $$;
 
 create function public.recruiting_budget_decide(p_id uuid, p_approve boolean)
 returns void language plpgsql security definer set search_path = '' as $$
-declare b public.recruiting_budget;
 begin
   perform private.recruiting_require();
   update public.recruiting_budget
      set status = case when p_approve then 'freigegeben' else 'abgelehnt' end, decided_at = now()
-   where id = p_id and status = 'angefragt'
-  returning * into b;
-  if b.id is null then raise exception 'Diese Ausgabe wartet nicht mehr auf eine Freigabe'; end if;
-  insert into public.recruiting_log (author, text)
-  values ('leon', case when p_approve then 'Freigegeben: ' else 'Abgelehnt: ' end || b.title || ' ('
-    || replace(to_char(b.planned_cents / 100.0, 'FM999990.00'), '.', ',') || ' €)');
+   where id = p_id and status = 'angefragt';
+  if not found then raise exception 'Diese Ausgabe wartet nicht mehr auf eine Freigabe'; end if;
 end $$;
 
 create function public.recruiting_budget_spent(p_id uuid, p_cents int)
@@ -12063,7 +12037,7 @@ create function public.recruiting_stage_set(p_id uuid, p_stage text, p_reached b
 returns void language plpgsql security definer set search_path = '' as $$
 begin
   perform private.recruiting_require();
-  if p_stage not in ('gespraech', 'vertrag', 'gestartet') then raise exception 'Unbekannter Schritt'; end if;
+  if p_stage not in ('gespraech', 'gestartet') then raise exception 'Unbekannter Schritt'; end if;
   perform private.recruiting_sync();
   if not exists (select 1 from public.recruiting_progress where applicant_id = p_id and stage = 'bewerbung') then
     raise exception 'Bewerbung nicht gefunden';
@@ -12103,20 +12077,20 @@ insert into public.recruiting_channels (key, name, sort_order) values
   ('instagram', 'Instagram', 4), ('tiktok', 'TikTok', 5), ('whatsapp', 'WhatsApp', 6), ('facebook', 'Facebook', 7),
   ('kleinanzeigen', 'Kleinanzeigen', 8), ('indeed', 'Indeed', 9), ('sonstiges', 'Sonstiges', 10);
 
-insert into public.recruiting_goals (due_on, applications, interviews, contracts, started) values
-  ('2027-01-25', 15, 6, 2, 0), ('2027-02-28', 45, 18, 7, 3), ('2027-03-31', 100, 40, 16, 10);
+insert into public.recruiting_goals (due_on, applications, interviews, started) values
+  ('2027-01-25', 15, 6, 0), ('2027-02-28', 45, 18, 3), ('2027-03-31', 100, 40, 10);
 
 insert into public.recruiting_months (month, cap_cents) values ('2027-01-01', 5000), ('2027-02-01', 5000), ('2027-03-01', 5000);
 
 insert into public.recruiting_budget (sort_order, title, month, status, planned_cents, channel, note, decided_at) values
   (1, 'Testanzeige Köln, 30 Tage', '2027-01-01', 'freigegeben', 2649, 'kleinanzeigen', 'Kostet 12,99 bis 26,49 €, gerechnet wird mit dem Höchstpreis.', '2026-12-27 21:28+00'),
   (2, 'Testanzeige Frankfurt', '2027-01-01', 'kostenlos', 0, 'indeed', 'Nur kostenlos schalten. Verlangt Indeed Geld, erst Leon fragen.', null),
-  (3, 'Anzeige Köln verlängern', '2027-02-01', 'vorschlag', 2649, 'kleinanzeigen', 'Nur wenn Stufe 2 erreicht ist. Fällig etwa am 10. Februar.', null),
-  (4, 'Reserve für zweite Anzeige', '2027-02-01', 'vorschlag', 2351, 'kleinanzeigen', 'Nur wenn Stufe 3 erreicht ist und beide Anzeigen zusammen höchstens 50 € kosten.', null),
+  (3, 'Anzeige Köln verlängern', '2027-02-01', 'vorschlag', 2649, 'kleinanzeigen', 'Nur wenn über Kleinanzeigen mindestens 3 Bewerbungen oder 1 Gespräch kamen.', null),
+  (4, 'Reserve für zweite Anzeige', '2027-02-01', 'vorschlag', 2351, 'kleinanzeigen', 'Nur wenn über Kleinanzeigen ein HV zugesagt hat und beide Anzeigen in die 50 € passen.', null),
   (5, 'Anzeige Köln verlängern', '2027-03-01', 'vorschlag', 2649, 'kleinanzeigen', 'Nur wenn die Anzeige im Februar weiter Gespräche bringt.', null),
   (6, 'Zweite Anzeige verlängern', '2027-03-01', 'vorschlag', 2351, 'kleinanzeigen', 'Nur wenn die zweite Anzeige im Februar Gespräche bringt.', null),
-  (7, 'Fachbörse handelsvertreter.de, 30 Tage', null, 'zurueckgestellt', 21182, null, '178 € netto plus 19 % MwSt. Erst ab Stufe 4, liegt über der Monatsgrenze.', null),
-  (8, 'Vermittlung durch die CDH', null, 'zurueckgestellt', 119000, null, '500 € plus 500 € bei Erfolg, dazu 19 % MwSt. Erst ab Stufe 5.', null),
+  (7, 'Fachbörse handelsvertreter.de, 30 Tage', null, 'zurueckgestellt', 21182, null, '178 € plus 19 % MwSt. Erst wenn 2 neue HVs vergütete Leads bringen.', null),
+  (8, 'Vermittlung durch die CDH', null, 'zurueckgestellt', 119000, null, '500 € plus 500 € bei Erfolg, dazu 19 % MwSt. Erst ab 5 gestarteten HVs.', null),
   (9, 'Handelsvertretervertrag vom Anwalt prüfen lassen', null, 'preis_offen', null, null, 'Angebot einholen. Zählt noch nicht in den Plan.', null),
   (10, 'Reisegewerbekarte für ERLEN, falls nötig', null, 'preis_offen', null, null, 'Erst klären, ob sie schon vorliegt oder gebraucht wird.', null);
 
@@ -12130,23 +12104,12 @@ insert into public.recruiting_steps (title, owner, due_on, status, note, done_at
   ('Karriereseite veröffentlichen', 'claude', '2027-01-10', 'offen', 'Claude bereitet vor, Leon gibt frei.', null),
   ('Anzeige bei der Arbeitsagentur veröffentlichen', 'leon', '2027-01-10', 'offen', 'Braucht zuerst das Arbeitgeberkonto.', null),
   ('Erste drei Reels posten', 'leon', '2027-01-10', 'offen', 'Skripte stehen im Textpaket.', null),
-  ('Anzeige bei Kleinanzeigen einstellen, Standort Köln', 'leon', '2027-01-11', 'offen', 'Danach den tatsächlichen Preis unten beim Budget eintragen.', null),
+  ('Anzeige bei Kleinanzeigen einstellen, Standort Köln', 'leon', '2027-01-11', 'offen', 'Danach den tatsächlichen Preis unter Budget eintragen.', null),
   ('Anzeige bei Indeed einstellen, Standort Frankfurt', 'leon', '2027-01-11', 'offen', 'Abbrechen, falls Indeed Geld verlangt.', null),
   ('Drei weitere Reels posten', 'leon', '2027-01-17', 'offen', null, null),
   ('Zwei bis drei überregionale Facebook-Gruppen nutzen', 'leon', '2027-01-17', 'offen', 'Vorher die Regeln der Gruppe lesen.', null),
   ('Zahlen je Kanal zusammenstellen', 'claude', '2027-01-24', 'offen', null, null),
   ('Über Kanäle und nächste Budgetstufe entscheiden', 'leon', '2027-01-25', 'offen', 'Claude legt eine Empfehlung vor.', null);
-
-insert into public.recruiting_levels (sort_order, level, trigger_text, cost_cents, action) values
-  (1, 'Stufe 1', 'Jetzt', 2649, 'Eine bezahlte Testanzeige, alle anderen Kanäle kostenlos.'),
-  (2, 'Stufe 2', 'Mindestens 3 Bewerbungen oder 1 geführtes Gespräch über Kleinanzeigen', 2649, 'Anzeige um 30 Tage verlängern.'),
-  (3, 'Stufe 3', 'Mindestens 1 Vertrag über Kleinanzeigen', 2351, 'Zweite Anzeige mit eigenem Text dazunehmen, wenn sie in die 50 € passt.'),
-  (4, 'Stufe 4', '2 neue HVs mit vergüteten Leads', 21182, 'handelsvertreter.de für 30 Tage testen.'),
-  (5, 'Stufe 5', '5 gestartete neue HVs', 119000, 'Vermittlung durch die CDH prüfen.'),
-  (6, 'Stopp', 'Kein geführtes Gespräch nach 30 Tagen', 0, 'Kanal nicht verlängern oder den Text austauschen.');
-
-insert into public.recruiting_log (author, text) values
-  ('claude', 'Seite angelegt. Ziele, Budget und Schritte aus dem Budgetplan übernommen.');
 
 insert into private.schema_migrations (name) values ('20261227003600_hv_aufbau.sql') on conflict do nothing;
 

@@ -65,8 +65,8 @@ export async function setApplicantChannel(id: string, channel: string): Promise<
   return run((db) => db.rpc("recruiting_applicant_channel", { p_id: id, p_channel: channel }), "Kanal geändert.");
 }
 
-export async function setStage(id: string, stage: "gespraech" | "vertrag" | "gestartet", reached: boolean): Promise<ActionResult> {
-  const p = z.object({ id: uuid, stage: z.enum(["gespraech", "vertrag", "gestartet"]), reached: z.boolean() }).safeParse({ id, stage, reached });
+export async function setStage(id: string, stage: "gespraech" | "gestartet", reached: boolean): Promise<ActionResult> {
+  const p = z.object({ id: uuid, stage: z.enum(["gespraech", "gestartet"]), reached: z.boolean() }).safeParse({ id, stage, reached });
   if (!p.success) return invalid;
   return run((db) => db.rpc("recruiting_stage_set", { p_id: p.data.id, p_stage: p.data.stage, p_reached: p.data.reached }));
 }

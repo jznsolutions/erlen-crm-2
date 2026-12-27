@@ -9,27 +9,15 @@ export function linkSource(value: unknown): string | null {
   return (LINK_SOURCES as readonly string[]).includes(v) ? v : null;
 }
 
-export const STAGES = ["bewerbung", "gespraech", "vertrag", "gestartet"] as const;
+export const STAGES = ["bewerbung", "gespraech", "gestartet"] as const;
 export type Stage = (typeof STAGES)[number];
 
 export type Progress = { applicant_id: string | null; stage: string; channel: string; auto: boolean };
-export type Goal = { due_on: string; applications: number; interviews: number; contracts: number; started: number };
+export type Goal = { due_on: string; applications: number; interviews: number; started: number };
 export type BudgetItem = { month: string | null; status: string; planned_cents: number | null; spent_cents: number; channel: string | null };
 
-export const STAGE_GOAL = { bewerbung: "applications", gespraech: "interviews", vertrag: "contracts", gestartet: "started" } as const;
-
-export const BUDGET_LABELS: Record<string, string> = {
-  vorschlag: "Eingeplant",
-  angefragt: "Wartet auf dich",
-  freigegeben: "Freigegeben",
-  abgelehnt: "Abgelehnt",
-  kostenlos: "Kostenlos",
-  zurueckgestellt: "Zurückgestellt",
-  preis_offen: "Preis offen",
-};
-
 export function countStages(progress: Progress[], channel?: string): Record<Stage, number> {
-  const out: Record<Stage, number> = { bewerbung: 0, gespraech: 0, vertrag: 0, gestartet: 0 };
+  const out: Record<Stage, number> = { bewerbung: 0, gespraech: 0, gestartet: 0 };
   for (const p of progress) if ((!channel || p.channel === channel) && p.stage in out) out[p.stage as Stage]++;
   return out;
 }
@@ -59,9 +47,8 @@ export function nextStep(
 ): NextStep | null {
   const changed = todayBerlin(new Date(a.updated_at));
   if (a.status === "abgelehnt" || reached.has("gestartet")) return null;
-  if (reached.has("vertrag")) return { text: "Unterlagen und Einarbeitung bis zum ersten Lead", due: addDays(changed, 7) };
   if (reached.has("gespraech")) {
-    return a.status === "angenommen" ? { text: "Vertrag und Unterlagen einholen", due: addDays(changed, 7) } : { text: "Zusagen oder absagen", due: addDays(changed, 2) };
+    return a.status === "angenommen" ? { text: "Unterlagen und Einarbeitung", due: addDays(changed, 7) } : { text: "Zusagen oder absagen", due: addDays(changed, 2) };
   }
   if (a.next_booking) return { text: "Gespräch führen", due: todayBerlin(new Date(a.next_booking)) };
   if (a.last_booking) return { text: "Hat das Gespräch stattgefunden?", due: todayBerlin(new Date(a.last_booking)) };

@@ -1216,42 +1216,14 @@ isOneToOne: false
                   ]
                 },"recruiting_goals": {
                   Row: {
-                    "applications": number,"contracts": number,"due_on": string,"interviews": number,"started": number
+                    "applications": number,"due_on": string,"interviews": number,"started": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "applications": number,"contracts": number,"due_on": string,"interviews": number,"started": number
+                    "applications": number,"due_on": string,"interviews": number,"started": number
                   }
                   Update: {
-                    "applications"?: number,"contracts"?: number,"due_on"?: string,"interviews"?: number,"started"?: number
-                  }
-                  Relationships: [
-                    
-                  ]
-                },"recruiting_levels": {
-                  Row: {
-                    "action": string,"cost_cents": number,"level": string,"sort_order": number,"trigger_text": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "action": string,"cost_cents"?: number,"level": string,"sort_order": number,"trigger_text": string
-                  }
-                  Update: {
-                    "action"?: string,"cost_cents"?: number,"level"?: string,"sort_order"?: number,"trigger_text"?: string
-                  }
-                  Relationships: [
-                    
-                  ]
-                },"recruiting_log": {
-                  Row: {
-                    "author": string,"created_at": string,"id": string,"text": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "author": string,"created_at"?: string,"id"?: string,"text": string
-                  }
-                  Update: {
-                    "author"?: string,"created_at"?: string,"id"?: string,"text"?: string
+                    "applications"?: number,"due_on"?: string,"interviews"?: number,"started"?: number
                   }
                   Relationships: [
                     

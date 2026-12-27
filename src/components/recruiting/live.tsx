@@ -2,7 +2,6 @@
 import { useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { RefreshCw } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const INTERVAL = 30_000;
@@ -23,9 +22,8 @@ export function LiveRefresh({ time }: { time: string }) {
     };
   }, [router]);
   return (
-    <Button variant="secondary" size="sm" onClick={() => start(() => router.refresh())} title="Aktualisiert sich alle 30 Sekunden von selbst">
-      <RefreshCw className={cn(pending && "animate-spin")} />
-      Stand {time} Uhr
-    </Button>
+    <button type="button" onClick={() => start(() => router.refresh())} aria-label={`Stand ${time} Uhr, jetzt aktualisieren`} className="inline-flex h-11 items-center gap-1.5 rounded-full px-2 text-xs text-muted-foreground hover:text-foreground">
+      <RefreshCw className={cn("size-3.5", pending && "animate-spin")} />{time}
+    </button>
   );
 }

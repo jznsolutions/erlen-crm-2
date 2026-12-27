@@ -5,7 +5,7 @@ import { createOrg, type Org } from "./fixtures";
 let db: Db;
 let o: Org;
 
-const TABLES = ["channels", "goals", "months", "budget", "steps", "levels", "log", "progress"];
+const TABLES = ["channels", "goals", "months", "budget", "steps", "progress"];
 const applicant = async (email: string, extra: { created?: string; source?: string; referredBy?: string } = {}) =>
   (await one<{ id: string }>(
     db,
@@ -13,7 +13,7 @@ const applicant = async (email: string, extra: { created?: string; source?: stri
     [email, extra.created ?? "2027-01-05T10:00:00Z", extra.source ?? "website", extra.referredBy ?? null],
   )).id;
 const stages = async (id: string) =>
-  (await db.query("select stage from public.recruiting_progress where applicant_id = $1 order by array_position(array['bewerbung','gespraech','vertrag','gestartet'], stage)", [id])).rows.map((r) => r.stage);
+  (await db.query("select stage from public.recruiting_progress where applicant_id = $1 order by array_position(array['bewerbung','gespraech','gestartet'], stage)", [id])).rows.map((r) => r.stage);
 const sync = () => db.query("select private.recruiting_sync()");
 
 // „agenturleiter“ steht hier für die eingetragene Person, „admin“ für einen weiteren Administrator
@@ -50,7 +50,7 @@ describe("HV-Aufbau: Zugriff", () => {
       const x = "00000000-0000-0000-0000-000000000000";
       for (const call of [
         "recruiting_sync()", `recruiting_step_status('${x}', 'erledigt')`, `recruiting_budget_decide('${x}', true)`, `recruiting_budget_spent('${x}', 1)`,
-        "recruiting_applicant_add('Neu Person', '0170 1234567', 'neu@example.com', 'website', null)", `recruiting_applicant_channel('${id}', 'indeed')`, `recruiting_stage_set('${id}', 'vertrag', true)`,
+        "recruiting_applicant_add('Neu Person', '0170 1234567', 'neu@example.com', 'website', null)", `recruiting_applicant_channel('${id}', 'indeed')`, `recruiting_stage_set('${id}', 'gestartet', true)`,
       ]) await expectDbError(db, `select public.${call}`, [], /Keine Berechtigung/);
       await expectDbError(db, "insert into private.recruiting_access (user_id) values ($1)", [o.admin], /permission denied/);
       await expectDbError(db, "update public.recruiting_budget set status = 'freigegeben'", [], /permission denied/);
@@ -93,17 +93,13 @@ describe("HV-Aufbau: Zahlen", () => {
     expect(await move("abgelehnt")).toEqual(["bewerbung", "gespraech"]);
   });
 
-  it("Vertrag und erster bestätigter Lead zählen automatisch über die Einladung", async () => {
+  it("Der erste bestätigte Lead zählt automatisch über die Einladung", async () => {
     const id = await applicant("auto@example.com");
     await db.query(
       `insert into public.invitations (email, first_name, last_name, role_id, token_hash, expires_at, accepted_at, accepted_user_id, applicant_id)
        values ('auto@example.com', 'Test', 'Person', (select id from public.roles where key = 'vertriebspartner'), repeat('a', 64), now(), now(), $1, $2)`,
       [o.partner3, id],
     );
-    const tpl = (await one<{ id: string }>(db, "insert into public.contract_templates (title, storage_path, file_name) values ('Vertrag', 'x/hv.pdf', 'hv.pdf') returning id")).id;
-    await db.query("insert into public.contract_requests (user_id, template_id, status, signed_at) values ($1, $2, 'unterschrieben', '2027-01-10T10:00:00Z')", [o.partner3, tpl]);
-    await sync();
-    expect(await stages(id)).toEqual(["bewerbung", "gespraech", "vertrag"]);
     const lead = async (area: string, status: string) => {
       const p = (await one<{ id: string }>(db, "insert into public.products (name, unit_label, area_id) values ($1, 'Stück', (select id from public.business_areas where key = $2)) returning id", [`${area}-${status}`, area])).id;
       await db.query("insert into public.performance_records (user_id, product_id, occurred_on, quantity, status, created_by) values ($1, $2, '2027-01-12', 1, $3::public.performance_status, $1)", [o.partner3, p, status]);
@@ -126,10 +122,10 @@ describe("HV-Aufbau: Bearbeiten", () => {
   it("Schritte von Hand setzen und zurücknehmen", async () => {
     const id = await applicant("hand@example.com");
     await asUser(db, o.agenturleiter, async () => {
-      await db.query("select public.recruiting_stage_set($1, 'vertrag', true)", [id]);
-      expect(await stages(id)).toEqual(["bewerbung", "gespraech", "vertrag"]);
+      await db.query("select public.recruiting_stage_set($1, 'gestartet', true)", [id]);
+      expect(await stages(id)).toEqual(["bewerbung", "gespraech", "gestartet"]);
       await expectDbError(db, "select public.recruiting_stage_set($1, 'gespraech', false)", [id], /ergibt sich/);
-      await db.query("select public.recruiting_stage_set($1, 'vertrag', false)", [id]);
+      await db.query("select public.recruiting_stage_set($1, 'gestartet', false)", [id]);
       expect(await stages(id)).toEqual(["bewerbung"]);
     });
   });
@@ -144,7 +140,6 @@ describe("HV-Aufbau: Bearbeiten", () => {
       await expectDbError(db, "select public.recruiting_budget_spent($1, -1)", [id], /Ungültig/);
     });
     expect(await one(db, "select status, spent_cents, decided_at is not null as am from public.recruiting_budget where id = $1", [id])).toEqual({ status: "freigegeben", spent_cents: 1299, am: true });
-    expect((await one<{ text: string }>(db, "select text from public.recruiting_log where author = 'leon'")).text).toBe("Freigegeben: Anzeige Test (26,49 €)");
   });
 
   it("Kontakt eintragen: Kanal wird übernommen, keine doppelte Bewerbung", async () => {

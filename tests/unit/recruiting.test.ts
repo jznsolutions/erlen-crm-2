@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { countStages, currentGoal, linkSource, monthBudget, nextStep } from "@/lib/recruiting";
 
-const goal = (due_on: string) => ({ due_on, applications: 1, interviews: 1, contracts: 1, started: 1 });
+const goal = (due_on: string) => ({ due_on, applications: 1, interviews: 1, started: 1 });
 const goals = [goal("2027-01-25"), goal("2027-02-28"), goal("2027-03-31")];
 
 describe("HV-Aufbau", () => {
@@ -22,9 +22,9 @@ describe("HV-Aufbau", () => {
     const p = [
       { applicant_id: "a", stage: "bewerbung", channel: "indeed", auto: true },
       { applicant_id: null, stage: "bewerbung", channel: "tiktok", auto: true },
-      { applicant_id: "a", stage: "vertrag", channel: "indeed", auto: false },
+      { applicant_id: "a", stage: "gespraech", channel: "indeed", auto: false },
     ];
-    expect(countStages(p)).toEqual({ bewerbung: 2, gespraech: 0, vertrag: 1, gestartet: 0 });
+    expect(countStages(p)).toEqual({ bewerbung: 2, gespraech: 1, gestartet: 0 });
     expect(countStages(p, "indeed").bewerbung).toBe(1);
   });
 
@@ -42,7 +42,7 @@ describe("HV-Aufbau", () => {
     expect(nextStep({ ...a, next_booking: "2027-01-08T23:30:00Z" }, none)).toEqual({ text: "Gespräch führen", due: "2027-01-09" });
     expect(nextStep({ ...a, last_booking: "2027-01-06T10:00:00Z" }, none)?.text).toBe("Hat das Gespräch stattgefunden?");
     expect(nextStep(a, new Set(["gespraech"]))?.text).toBe("Zusagen oder absagen");
-    expect(nextStep(a, new Set(["gespraech", "vertrag", "gestartet"]))).toBeNull();
+    expect(nextStep(a, new Set(["gespraech", "gestartet"]))).toBeNull();
     expect(nextStep({ ...a, status: "abgelehnt" }, none)).toBeNull();
   });
 });

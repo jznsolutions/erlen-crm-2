@@ -1,17 +1,15 @@
 "use client";
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { Check, Mail, Phone, UserPlus } from "lucide-react";
+import { Check, ChevronRight, Mail, Phone, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { addApplicant, setApplicantChannel, setStage } from "@/app/(portal)/hv-aufbau/actions";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/input";
 import { Alert } from "@/components/ui/misc";
 import type { ActionResult } from "@/lib/actions";
-import { APPLICANT_LABELS, type ApplicantStatus } from "@/lib/applicants";
-import { formatDate } from "@/lib/format";
+import { formatShortDate } from "@/lib/format";
 import type { NextStep, Stage } from "@/lib/recruiting";
 import { cn } from "@/lib/utils";
 
@@ -21,8 +19,6 @@ export type RecruitingApplicant = {
   full_name: string;
   phone: string;
   email: string;
-  status: ApplicantStatus;
-  created_on: string;
   channel: string;
   referred: boolean;
   /** erreichte Schritte; true = ergibt sich aus dem CRM */
@@ -30,73 +26,81 @@ export type RecruitingApplicant = {
   next: NextStep | null;
 };
 
-const TOGGLES = [["gespraech", "Gespräch geführt"], ["vertrag", "Vertrag"], ["gestartet", "Gestartet"]] as const;
+const TOGGLES = [["gespraech", "Gespräch geführt"], ["gestartet", "Gestartet"]] as const;
+const SHORT = 5;
 
+/** Kurze Liste; alles Weitere (Anrufen, Kanal, Fortschritt) öffnet sich beim Antippen. */
 export function ApplicantRows({ applicants, channels, today }: { applicants: RecruitingApplicant[]; channels: Channel[]; today: string }) {
   const [pending, start] = useTransition();
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
+  const open = applicants.find((a) => a.id === openId) ?? null;
   const run = (fn: () => Promise<ActionResult>) =>
     start(async () => {
       const r = await fn();
       if (!r.ok) toast.error(r.error);
       else if (r.message) toast.success(r.message);
     });
+  const due = (n: NextStep) => (n.due < today ? "überfällig" : n.due === today ? "heute" : `bis ${formatShortDate(n.due)}`);
+
   return (
-    <ul className="divide-y" aria-busy={pending}>
-      {applicants.map((a) => {
-        const overdue = a.next && a.next.due < today;
-        return (
-          <li key={a.id} className="grid gap-3 py-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] lg:items-center" data-testid="hv-bewerber">
-            <div className="min-w-0">
-              <p className="flex flex-wrap items-center gap-2 font-medium"><span className="truncate">{a.full_name}</span><Badge variant="primary">{APPLICANT_LABELS[a.status]}</Badge></p>
-              <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                <span>Eingang {formatDate(a.created_on)}</span>
-                <a href={`tel:${a.phone}`} className="inline-flex items-center gap-1 py-1 hover:text-foreground"><Phone className="size-3.5" />Anrufen</a>
-                <a href={`mailto:${a.email}`} className="inline-flex items-center gap-1 py-1 hover:text-foreground"><Mail className="size-3.5" />E-Mail</a>
-              </p>
-            </div>
-            <div className="min-w-0 text-sm">
-              {a.next ? (
-                <p>{a.next.text} <span className={cn("block text-xs", overdue ? "text-danger" : "text-muted-foreground")}>{overdue ? "Überfällig seit" : "Bis"} {formatDate(a.next.due)}</span></p>
-              ) : (
-                <p className="text-muted-foreground">Nichts offen</p>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Select
-                aria-label={`Kanal von ${a.full_name}`}
-                value={a.channel}
-                disabled={a.referred || pending}
-                title={a.referred ? "Kam über einen Empfehlungslink" : undefined}
-                onChange={(e) => { const v = e.target.value; run(() => setApplicantChannel(a.id, v)); }}
-                className="h-9 w-40"
-              >
-                {channels.map((c) => <option key={c.key} value={c.key}>{c.name}</option>)}
-              </Select>
-              {TOGGLES.map(([stage, label]) => {
-                const reached = stage in a.stages;
-                const auto = a.stages[stage] === true;
-                return (
-                  <button
-                    key={stage}
-                    type="button"
-                    aria-pressed={reached}
-                    disabled={pending || auto}
-                    title={auto ? "Ergibt sich aus dem CRM" : undefined}
-                    onClick={() => run(() => setStage(a.id, stage, !reached))}
-                    className={cn(
-                      "inline-flex h-9 items-center gap-1 rounded-full border px-3 text-xs font-medium transition-colors",
-                      reached ? "border-success/30 bg-success-soft text-success" : "border-white/10 text-muted-foreground hover:border-[#818cf8]/60 hover:text-foreground",
-                    )}
-                  >
-                    {reached ? <Check className="size-3.5" /> : null}{label}
-                  </button>
-                );
-              })}
-            </div>
+    <>
+      <ul className="divide-y">
+        {(all ? applicants : applicants.slice(0, SHORT)).map((a) => (
+          <li key={a.id}>
+            <button type="button" onClick={() => setOpenId(a.id)} className="flex min-h-14 w-full items-center gap-3 py-2.5 text-left" data-testid="hv-bewerber">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium">{a.full_name}</span>
+                <span className="block text-xs text-muted-foreground">{a.next ? a.next.text : "gestartet" in a.stages ? "Gestartet" : "Nichts offen"}</span>
+              </span>
+              {a.next ? <span className={cn("shrink-0 text-xs", a.next.due < today ? "font-semibold text-danger" : "text-muted-foreground")}>{due(a.next)}</span> : <Check className="size-4 text-success" />}
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+            </button>
           </li>
-        );
-      })}
-    </ul>
+        ))}
+      </ul>
+      {applicants.length > SHORT ? <Button variant="ghost" className="h-11 w-full text-muted-foreground" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Weniger anzeigen" : `Alle ${applicants.length} anzeigen`}</Button> : null}
+
+      <Dialog open={Boolean(open)} onOpenChange={(o) => !o && setOpenId(null)}>
+        {open ? (
+          <DialogContent title={open.full_name} description={open.next ? `${open.next.text}, ${due(open.next)}` : undefined}>
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-2">
+                <Button asChild className="h-12"><a href={`tel:${open.phone}`}><Phone />Anrufen</a></Button>
+                <Button asChild variant="secondary" className="h-12"><a href={`mailto:${open.email}`}><Mail />E-Mail</a></Button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {TOGGLES.map(([stage, label]) => {
+                  const reached = stage in open.stages;
+                  const auto = open.stages[stage] === true;
+                  return (
+                    <button
+                      key={stage}
+                      type="button"
+                      aria-pressed={reached}
+                      disabled={pending || auto}
+                      onClick={() => run(() => setStage(open.id, stage, !reached))}
+                      className={cn(
+                        "inline-flex h-12 items-center justify-center gap-1.5 rounded-xl border px-2 text-sm font-medium transition-colors",
+                        reached ? "border-success/30 bg-success-soft text-success" : "border-white/10 text-muted-foreground hover:border-[#818cf8]/60 hover:text-foreground",
+                      )}
+                    >
+                      {reached ? <Check className="size-4" /> : null}{label}
+                    </button>
+                  );
+                })}
+              </div>
+              <Field label="Kam über" htmlFor="hv-row-channel" hint={open.referred ? "Kam über einen Empfehlungslink." : undefined}>
+                <Select id="hv-row-channel" value={open.channel} disabled={open.referred || pending} onChange={(e) => { const v = e.target.value; run(() => setApplicantChannel(open.id, v)); }} className="h-12">
+                  {channels.map((c) => <option key={c.key} value={c.key}>{c.name}</option>)}
+                </Select>
+              </Field>
+              <Button asChild variant="ghost" className="h-11 w-full"><Link href="/bewerber">Notizen und Status in der Pipeline</Link></Button>
+            </div>
+          </DialogContent>
+        ) : null}
+      </Dialog>
+    </>
   );
 }
 
@@ -120,7 +124,7 @@ export function AddApplicant({ channels }: { channels: Channel[] }) {
   };
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); setResult(null); }}>
-      <DialogTrigger asChild><Button size="sm"><UserPlus />Bewerber eintragen</Button></DialogTrigger>
+      <DialogTrigger asChild><Button variant="secondary" className="mt-2 h-11 w-full"><UserPlus />Bewerber eintragen</Button></DialogTrigger>
       <DialogContent title="Bewerber eintragen" description="Für Kontakte, die nicht über die Website kommen. Der Eintrag erscheint auch in der Bewerber-Pipeline.">
         <form onSubmit={submit} noValidate className="space-y-4">
           {failed ? <Alert tone="danger">{failed.error}</Alert> : null}
@@ -142,8 +146,4 @@ export function AddApplicant({ channels }: { channels: Channel[] }) {
       </DialogContent>
     </Dialog>
   );
-}
-
-export function PipelineLink() {
-  return <Button asChild size="sm" variant="secondary"><Link href="/bewerber">Zur Pipeline</Link></Button>;
 }

@@ -2,75 +2,62 @@
 import { useOptimistic, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { setStepStatus } from "@/app/(portal)/hv-aufbau/actions";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/input";
-import { formatDate } from "@/lib/format";
+import { formatShortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-export type Step = { id: string; title: string; owner: string; due_on: string; status: string; note: string | null };
+export type Step = { id: string; title: string; owner: string; due_on: string; note: string | null };
 
-const FILTERS = { leon: "Bei dir", claude: "Bei Claude", erledigt: "Erledigt" } as const;
-type Filter = keyof typeof FILTERS;
+const SHORT = 3;
 
-export function StepList({ steps, today, filterable = false }: { steps: Step[]; today: string; filterable?: boolean }) {
-  const [filter, setFilter] = useState<Filter>("leon");
-  const [items, setDone] = useOptimistic(steps, (state, c: { id: string; status: string }) => state.map((s) => (s.id === c.id ? { ...s, status: c.status } : s)));
+/** Offene Schritte: erst die drei dringendsten, der Rest auf Wunsch. Erwartet nur offene Schritte, nach Datum sortiert. */
+export function StepList({ steps, today }: { steps: Step[]; today: string }) {
+  const [all, setAll] = useState(false);
+  const [done, markDone] = useOptimistic<ReadonlySet<string>, string>(new Set(), (state, id) => new Set([...state, id]));
   const [, start] = useTransition();
-  const inFilter = (s: Step, f: Filter) => (f === "erledigt" ? s.status === "erledigt" : s.status !== "erledigt" && s.owner === f);
-  // Auswahl nach dem gespeicherten Stand, damit ein abgehakter Schritt nicht unter dem Finger verschwindet
-  const visible = filterable ? items.filter((_, i) => inFilter(steps[i], filter)) : items;
+  const mine = steps.filter((s) => s.owner === "leon");
+  const claude = steps.filter((s) => s.owner === "claude");
 
-  const toggle = (s: Step) =>
+  const save = (id: string, status: "offen" | "erledigt") =>
     start(async () => {
-      const status = s.status === "erledigt" ? "offen" : "erledigt";
-      setDone({ id: s.id, status });
-      const r = await setStepStatus(s.id, status);
-      if (r.ok) toast.success(r.message);
-      else toast.error(r.error);
+      if (status === "erledigt") markDone(id);
+      const r = await setStepStatus(id, status);
+      if (!r.ok) toast.error(r.error);
+      else if (status === "erledigt") toast.success("Erledigt.", { action: { label: "Rückgängig", onClick: () => save(id, "offen") } });
     });
+
+  const date = (s: Step) => <span className={cn("tabular shrink-0 text-xs", s.due_on < today ? "font-semibold text-danger" : "text-muted-foreground")}>{s.due_on < today ? "überfällig" : `bis ${formatShortDate(s.due_on)}`}</span>;
 
   return (
     <div>
-      {filterable ? (
-        <div role="group" aria-label="Schritte filtern" className="mb-3 flex flex-wrap gap-2">
-          {(Object.keys(FILTERS) as Filter[]).map((f) => (
-            <button
-              key={f}
-              type="button"
-              aria-pressed={filter === f}
-              onClick={() => setFilter(f)}
-              className={cn("h-9 rounded-full border px-3 text-xs font-medium transition-colors", filter === f ? "border-[#818cf8]/60 bg-[#818cf8]/15 text-foreground" : "border-white/10 text-muted-foreground hover:text-foreground")}
-            >
-              {FILTERS[f]} ({steps.filter((s) => inFilter(s, f)).length})
-            </button>
-          ))}
-        </div>
-      ) : null}
-      {visible.length ? (
+      {mine.length ? (
         <ul className="divide-y">
-          {visible.map((s) => {
-            const done = s.status === "erledigt";
-            const overdue = !done && s.due_on < today;
-            return (
-              <li key={s.id}>
-                <label className="flex cursor-pointer items-start gap-3 py-3">
-                  <Checkbox checked={done} onChange={() => toggle(s)} className="mt-0.5 size-5 shrink-0" />
-                  <span className="min-w-0 flex-1">
-                    <span className={cn("block text-sm font-medium", done && "text-muted-foreground line-through")}>{s.title}</span>
-                    {s.note ? <span className="mt-0.5 block text-xs text-muted-foreground">{s.note}</span> : null}
-                  </span>
-                  <span className="flex shrink-0 flex-col items-end gap-1">
-                    <Badge variant={overdue ? "danger" : "neutral"}>{overdue ? "Überfällig, " : ""}{formatDate(s.due_on)}</Badge>
-                    {s.status === "in_arbeit" ? <Badge variant="info">In Arbeit</Badge> : null}
-                  </span>
-                </label>
-              </li>
-            );
-          })}
+          {(all ? mine : mine.slice(0, SHORT)).map((s) => (
+            <li key={s.id}>
+              <label className="flex min-h-12 cursor-pointer items-center gap-3 py-2.5">
+                <Checkbox checked={done.has(s.id)} disabled={done.has(s.id)} onChange={() => save(s.id, "erledigt")} className="size-6 shrink-0" />
+                <span className="min-w-0 flex-1">
+                  <span className={cn("block text-sm font-medium", done.has(s.id) && "text-muted-foreground line-through")}>{s.title}</span>
+                  {all && s.note ? <span className="mt-0.5 block text-xs text-muted-foreground">{s.note}</span> : null}
+                </span>
+                {date(s)}
+              </label>
+            </li>
+          ))}
         </ul>
       ) : (
-        <p className="py-4 text-sm text-muted-foreground">Gerade nichts offen.</p>
+        <p className="py-3 text-sm text-muted-foreground">Gerade nichts offen.</p>
       )}
+      {all && claude.length ? (
+        <div className="mt-3 border-t pt-3">
+          <p className="text-xs font-semibold text-muted-foreground">Macht Claude</p>
+          <ul>{claude.map((s) => <li key={s.id} className="flex items-center justify-between gap-3 py-2 text-sm"><span>{s.title}</span>{date(s)}</li>)}</ul>
+        </div>
+      ) : null}
+      {mine.length > SHORT || claude.length ? (
+        <Button variant="ghost" className="mt-1 h-11 w-full text-muted-foreground" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Weniger anzeigen" : `Alle ${steps.length} Schritte`}</Button>
+      ) : null}
     </div>
   );
 }
