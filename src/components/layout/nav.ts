@@ -1,6 +1,6 @@
 import type { Permission } from "@/lib/permissions";
 
-export type NavItem = { href: string; label: string; icon: string; any: Permission[] | "all" };
+export type NavItem = { href: string; label: string; icon: string; any: Permission[] | "all" | "hv-aufbau" };
 export type NavSection = { title?: string; items: NavItem[] };
 
 export const NAV: NavSection[] = [
@@ -26,6 +26,7 @@ export const NAV: NavSection[] = [
       { href: "/teams", label: "Teams", icon: "Network", any: ["employees.read.team", "employees.read.all", "teams.manage"] },
       { href: "/berichte/mitarbeiter", label: "Mitarbeiter-Leistung", icon: "Gauge", any: ["reports.read.team", "reports.read.all"] },
       { href: "/berichte", label: "Berichte", icon: "BarChart3", any: ["reports.read.team", "reports.read.all"] },
+      { href: "/hv-aufbau", label: "HV-Aufbau", icon: "Radar", any: "hv-aufbau" },
       { href: "/bewerber", label: "Bewerber", icon: "Inbox", any: ["applicants.read"] },
       { href: "/termine", label: "Termine", icon: "CalendarClock", any: ["applicants.read"] },
     ],

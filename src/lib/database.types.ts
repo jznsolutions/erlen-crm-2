@@ -1180,6 +1180,136 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"recruiting_budget": {
+                  Row: {
+                    "channel": string | null,"created_at": string,"decided_at": string | null,"id": string,"month": string | null,"note": string | null,"planned_cents": number | null,"sort_order": number,"spent_cents": number,"status": string,"title": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "channel"?: string | null,"created_at"?: string,"decided_at"?: string | null,"id"?: string,"month"?: string | null,"note"?: string | null,"planned_cents"?: number | null,"sort_order"?: number,"spent_cents"?: number,"status"?: string,"title": string
+                  }
+                  Update: {
+                    "channel"?: string | null,"created_at"?: string,"decided_at"?: string | null,"id"?: string,"month"?: string | null,"note"?: string | null,"planned_cents"?: number | null,"sort_order"?: number,"spent_cents"?: number,"status"?: string,"title"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "recruiting_budget_channel_fkey"
+      columns: ["channel"]
+isOneToOne: false
+      referencedRelation: "recruiting_channels"
+      referencedColumns: ["key"]
+    }
+                  ]
+                },"recruiting_channels": {
+                  Row: {
+                    "key": string,"name": string,"sort_order": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "key": string,"name": string,"sort_order"?: number
+                  }
+                  Update: {
+                    "key"?: string,"name"?: string,"sort_order"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"recruiting_goals": {
+                  Row: {
+                    "applications": number,"contracts": number,"due_on": string,"interviews": number,"started": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "applications": number,"contracts": number,"due_on": string,"interviews": number,"started": number
+                  }
+                  Update: {
+                    "applications"?: number,"contracts"?: number,"due_on"?: string,"interviews"?: number,"started"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"recruiting_levels": {
+                  Row: {
+                    "action": string,"cost_cents": number,"level": string,"sort_order": number,"trigger_text": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"cost_cents"?: number,"level": string,"sort_order": number,"trigger_text": string
+                  }
+                  Update: {
+                    "action"?: string,"cost_cents"?: number,"level"?: string,"sort_order"?: number,"trigger_text"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"recruiting_log": {
+                  Row: {
+                    "author": string,"created_at": string,"id": string,"text": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author": string,"created_at"?: string,"id"?: string,"text": string
+                  }
+                  Update: {
+                    "author"?: string,"created_at"?: string,"id"?: string,"text"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"recruiting_months": {
+                  Row: {
+                    "cap_cents": number,"month": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cap_cents": number,"month": string
+                  }
+                  Update: {
+                    "cap_cents"?: number,"month"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"recruiting_progress": {
+                  Row: {
+                    "applicant_id": string | null,"auto": boolean,"channel": string,"id": string,"reached_on": string,"stage": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "applicant_id"?: string | null,"auto"?: boolean,"channel"?: string,"id"?: string,"reached_on": string,"stage": string
+                  }
+                  Update: {
+                    "applicant_id"?: string | null,"auto"?: boolean,"channel"?: string,"id"?: string,"reached_on"?: string,"stage"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "recruiting_progress_applicant_id_fkey"
+      columns: ["applicant_id"]
+isOneToOne: false
+      referencedRelation: "applicants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "recruiting_progress_channel_fkey"
+      columns: ["channel"]
+isOneToOne: false
+      referencedRelation: "recruiting_channels"
+      referencedColumns: ["key"]
+    }
+                  ]
+                },"recruiting_steps": {
+                  Row: {
+                    "created_at": string,"done_at": string | null,"due_on": string,"id": string,"note": string | null,"owner": string,"status": string,"title": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"done_at"?: string | null,"due_on": string,"id"?: string,"note"?: string | null,"owner": string,"status"?: string,"title": string
+                  }
+                  Update: {
+                    "created_at"?: string,"done_at"?: string | null,"due_on"?: string,"id"?: string,"note"?: string | null,"owner"?: string,"status"?: string,"title"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"reporting_relationships": {
                   Row: {
                     "created_by": string | null,"employee_id": string,"ended_at": string | null,"id": string,"manager_id": string,"relation_type": Database["public"]['Enums']["relationship_type"],"started_at": string
@@ -2138,6 +2268,30 @@ isOneToOne: false
                            },
 "rate_limit_hit":
 { Args: { "p_key": string,"p_max": number,"p_window_seconds": number }; Returns: boolean
+                           },
+"recruiting_access":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"recruiting_applicant_add":
+{ Args: { "p_channel": string,"p_email": string,"p_name": string,"p_note": string,"p_phone": string }; Returns: undefined
+                           },
+"recruiting_applicant_channel":
+{ Args: { "p_channel": string,"p_id": string }; Returns: undefined
+                           },
+"recruiting_budget_decide":
+{ Args: { "p_approve": boolean,"p_id": string }; Returns: undefined
+                           },
+"recruiting_budget_spent":
+{ Args: { "p_cents": number,"p_id": string }; Returns: undefined
+                           },
+"recruiting_stage_set":
+{ Args: { "p_id": string,"p_reached": boolean,"p_stage": string }; Returns: undefined
+                           },
+"recruiting_step_status":
+{ Args: { "p_id": string,"p_status": string }; Returns: undefined
+                           },
+"recruiting_sync":
+{ Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "referral_resolve":
 { Args: { "p_code": string }; Returns: string
