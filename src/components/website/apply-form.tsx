@@ -23,10 +23,14 @@ export function ApplyForm() {
   const [state, action] = useActionState<ApplyState, FormData>(applyAction, null);
   const msgRef = useRef<HTMLTextAreaElement>(null);
   const refInput = useRef<HTMLInputElement>(null);
-  // Empfehlungslink (?ref=code) – nur aus der Adresse, ohne Cookie
+  const sourceInput = useRef<HTMLInputElement>(null);
+  // Empfehlungslink (?ref=code) und Kanal (?quelle=instagram) – nur aus der Adresse, ohne Cookie
   useEffect(() => {
-    const code = new URLSearchParams(window.location.search).get("ref");
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("ref");
+    const source = params.get("quelle");
     if (code && refInput.current) refInput.current.value = code.slice(0, 40);
+    if (source && sourceInput.current) sourceInput.current.value = source.slice(0, 40);
   }, [state]);
   // Ergebnis des Quiz in die Nachricht übernehmen
   useEffect(() => {
@@ -53,6 +57,7 @@ export function ApplyForm() {
   return (
     <form action={action} className="space-y-4" noValidate>
       <input ref={refInput} type="hidden" name="ref" defaultValue="" />
+      <input ref={sourceInput} type="hidden" name="quelle" defaultValue="" />
       <div>
         <label htmlFor="ap-name" className="sr-only">Vollständiger Name</label>
         <input id="ap-name" name="full_name" defaultValue={v?.full_name} autoComplete="name" required placeholder="Vollständiger Name" className={field} aria-invalid={!!fe.full_name} />

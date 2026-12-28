@@ -60,6 +60,22 @@ export function senderInfo() {
 
 let graphToken: { value: string; expires: number } | null = null;
 
+/** Ruft die Microsoft-Graph-Schnittstelle mit der App-Anmeldung des Portals auf; wirft bei Fehlern „MS_GRAPH <Status> …“. */
+export async function graphRequest(path: string, method: "POST" | "DELETE", body?: unknown): Promise<Response> {
+  const res = await fetch(`https://graph.microsoft.com/v1.0${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${await graphAccessToken()}`, "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!res.ok) {
+    // Neu erteilte Berechtigungen stehen erst in einem neuen Token
+    if (res.status === 403) graphToken = null;
+    const err = (await res.json().catch(() => ({}))) as { error?: { code?: string; message?: string } };
+    throw new Error(`MS_GRAPH ${res.status} ${err.error?.code ?? ""} ${err.error?.message ?? ""}`);
+  }
+  return res;
+}
+
 async function graphAccessToken(): Promise<string> {
   if (graphToken && graphToken.expires > Date.now() + 60_000) return graphToken.value;
   const res = await fetch(`https://login.microsoftonline.com/${encodeURIComponent(env("MS_TENANT_ID")!)}/oauth2/v2.0/token`, {
@@ -85,31 +101,23 @@ async function sendViaGraph(msg: EmailMessage) {
   const from = addressOf(sender());
   const name = nameOf(sender());
   const replyTo = replyToAddress(msg);
-  const res = await fetch(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(from)}/sendMail`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${await graphAccessToken()}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      message: {
-        subject: msg.subject,
-        body: msg.html ? { contentType: "HTML", content: msg.html } : { contentType: "Text", content: msg.text },
-        // Hinweis: Microsoft zeigt meist den Anzeigenamen des Postfachs an (im Microsoft-365-Admin festgelegt)
-        from: { emailAddress: name ? { name, address: from } : { address: from } },
-        toRecipients: [{ emailAddress: { address: msg.to } }],
-        replyTo: replyTo ? [{ emailAddress: { address: replyTo } }] : undefined,
-        attachments: msg.attachments?.map((a) => ({
-          "@odata.type": "#microsoft.graph.fileAttachment",
-          name: a.filename,
-          contentType: a.contentType,
-          contentBytes: bytes(a.content).toString("base64"),
-        })),
-      },
-      saveToSentItems: true,
-    }),
+  await graphRequest(`/users/${encodeURIComponent(from)}/sendMail`, "POST", {
+    message: {
+      subject: msg.subject,
+      body: msg.html ? { contentType: "HTML", content: msg.html } : { contentType: "Text", content: msg.text },
+      // Hinweis: Microsoft zeigt meist den Anzeigenamen des Postfachs an (im Microsoft-365-Admin festgelegt)
+      from: { emailAddress: name ? { name, address: from } : { address: from } },
+      toRecipients: [{ emailAddress: { address: msg.to } }],
+      replyTo: replyTo ? [{ emailAddress: { address: replyTo } }] : undefined,
+      attachments: msg.attachments?.map((a) => ({
+        "@odata.type": "#microsoft.graph.fileAttachment",
+        name: a.filename,
+        contentType: a.contentType,
+        contentBytes: bytes(a.content).toString("base64"),
+      })),
+    },
+    saveToSentItems: true,
   });
-  if (!res.ok) {
-    const body = (await res.json().catch(() => ({}))) as { error?: { code?: string; message?: string } };
-    throw new Error(`MS_GRAPH ${res.status} ${body.error?.code ?? ""} ${body.error?.message ?? ""}`);
-  }
 }
 
 /** Versendet eine E-Mail. Gibt false zurück, wenn kein Versand eingerichtet ist oder er fehlschlägt. */

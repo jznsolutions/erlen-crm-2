@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Bell } from "lucide-react";
 import { requireUser } from "@/lib/auth";
+import { hasRecruitingAccess } from "@/lib/recruiting-access";
 import { createClient } from "@/lib/supabase/server";
 import { signedUrl } from "@/lib/storage";
 import { NAV, type NavSection } from "@/components/layout/nav";
@@ -25,18 +26,18 @@ export default async function PortalLayout({ children }: { children: React.React
   // Menüpunkte nach Berechtigung filtern (nur Darstellung – Zugriff schützt der Server)
   // Spruch des Tages (jeden Tag ein anderer, für alle gleich)
   const quote = quoteForDay(todayBerlin());
-  const sections: NavSection[] = NAV.map((s) => ({
-    ...s,
-    items: s.items.filter((i) => i.any === "all" || i.any.some((p) => user.permissions.has(p))),
-  })).filter((s) => s.items.length > 0);
-
-  const [{ count: unread }, pendingApprovals, avatarUrl] = await Promise.all([
+  const [{ count: unread }, pendingApprovals, avatarUrl, hvAufbau] = await Promise.all([
     supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),
     user.permissions.has("performance.approve")
       ? supabase.from("performance_records").select("id", { count: "exact", head: true }).eq("status", "eingereicht").or(OHNE_LAUFLISTE).neq("user_id", user.id)
       : Promise.resolve({ count: 0 }),
     signedUrl("avatars", user.avatarPath, 3600),
+    hasRecruitingAccess(),
   ]);
+  const sections: NavSection[] = NAV.map((s) => ({
+    ...s,
+    items: s.items.filter((i) => i.any === "all" || (i.any === "hv-aufbau" ? hvAufbau : i.any.some((p) => user.permissions.has(p)))),
+  })).filter((s) => s.items.length > 0);
   const badges: Record<string, number> = { "/leistungen/freigaben": pendingApprovals.count ?? 0 };
 
   return (

@@ -9,6 +9,7 @@ import { cronSecret, getBookingSettings, sendBookingCancellation } from "@/lib/b
 import { databaseUrl, withDb } from "@/lib/setup";
 import { siteUrl } from "@/lib/env";
 import { berlinLocalToUtc } from "@/lib/dates";
+import { removeFromCalendar } from "@/lib/calendar";
 
 const done = (message: string): ActionResult => {
   revalidatePath("/termine");
@@ -22,7 +23,13 @@ export async function cancelBooking(_: ActionResult | null, fd: FormData): Promi
   const supabase = await createClient();
   const { error } = await supabase.rpc("booking_cancel", { p_id: parsed.data.id, p_reason: (parsed.data.reason ?? null) as string });
   if (error) return fromDbError(error);
-  const { data: b } = await supabase.from("bookings").select("id, starts_at, ends_at, full_name, email").eq("id", parsed.data.id).single();
+  const { data: b } = await supabase.from("bookings").select("id, starts_at, ends_at, full_name, email, internal, calendar_event_id").eq("id", parsed.data.id).single();
+  revalidatePath("/hv-aufbau");
+  if (b?.internal) {
+    // Selbst eingetragen: nur aus dem Kalender nehmen, der Bewerber bekommt keine automatische E-Mail
+    const removed = b.calendar_event_id ? await removeFromCalendar(b.calendar_event_id, await getBookingSettings()) : false;
+    return done(removed ? "Termin abgesagt und aus dem Outlook-Kalender entfernt." : "Termin abgesagt. Falls er in eurem Kalender steht, bitte dort noch löschen.");
+  }
   if (b) {
     await sendBookingCancellation(
       { id: b.id, start: new Date(b.starts_at).toISOString(), end: new Date(b.ends_at).toISOString(), full_name: b.full_name, email: b.email },

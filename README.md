@@ -10,6 +10,7 @@
 |---|---|
 | [`docs/EINRICHTUNG_PRODUKTION.md`](docs/EINRICHTUNG_PRODUKTION.md) | Schritt-für-Schritt: Supabase, Vercel, Domain, erster Admin, Backups, Smoke-Test |
 | [`docs/BEDIENUNG.md`](docs/BEDIENUNG.md) | Mitarbeiter einladen, Rollen vergeben, Teams, Kennzahlen, Academy, Dokumente |
+| [`docs/HV_AUFBAU.md`](docs/HV_AUFBAU.md) | Live-Seite „HV-Aufbau“: Zugriff, automatische Zahlen, Inhalte pflegen |
 | [`docs/KENNZAHLEN.md`](docs/KENNZAHLEN.md) | Welche Leistung wann zählt (Status, Storno, Korrektur, Duplikate) |
 | [`docs/SICHERHEIT_DATENSCHUTZ.md`](docs/SICHERHEIT_DATENSCHUTZ.md) | Sicherheitskonzept, getestete Szenarien, DSGVO-To-dos, Löschkonzept |
 | [`docs/WEBSITE_INTEGRATION.md`](docs/WEBSITE_INTEGRATION.md) | Öffentliche Website: Aufbau, Inhalte anpassen, SEO, Schutz des Portals |

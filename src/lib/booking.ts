@@ -8,6 +8,7 @@ import { esc, layout, sendEmail, type EmailAttachment } from "@/lib/email";
 import { generateToken, hashToken } from "@/lib/tokens";
 import { email, phone } from "@/lib/validation";
 import { SITE } from "@/lib/site";
+import { linkSource } from "@/lib/recruiting";
 
 export type BookingSettings = {
   enabled: boolean;
@@ -164,6 +165,7 @@ const bookingSchema = z.object({
   consent: z.literal(true, { message: "Bitte stimme der Verarbeitung zu" }),
   website: z.string().max(500).optional(),
   ref: z.string().trim().toLowerCase().regex(/^[a-z0-9-]{4,40}$/).optional().catch(undefined),
+  quelle: z.string().max(40).optional().catch(undefined),
 });
 
 export type BookingResult = { ok: true; start: string } | { ok: false; error: string; fieldErrors?: Record<string, string>; taken?: boolean };
@@ -204,6 +206,9 @@ export async function createBooking(input: unknown, ip: string): Promise<Booking
     const { data: referrer } = await admin.rpc("referral_resolve", { p_code: d.ref });
     if (referrer) await admin.from("applicants").update({ referred_by: referrer }).eq("id", b.applicant_id).is("referred_by", null);
   }
+  // Kanal aus dem Link (?quelle=…) – nur, wenn die Bewerbung durch diese Buchung entstanden ist
+  const source = linkSource(d.quelle);
+  if (source && b?.applicant_id) await admin.from("applicants").update({ source }).eq("id", b.applicant_id).eq("source", "terminbuchung");
   const cfg = await getBookingSettings();
   await sendBookingConfirmation(
     { id, start: new Date(b!.starts_at).toISOString(), end: new Date(b!.ends_at).toISOString(), full_name: d.full_name, email: d.email, phone: d.phone, message: d.message, token },

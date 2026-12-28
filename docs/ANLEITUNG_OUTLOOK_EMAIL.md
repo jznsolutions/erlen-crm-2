@@ -117,6 +117,22 @@ Die App-Berechtigung „Mail.Send“ aus Teil 1 gilt automatisch auch für das n
 
 ---
 
+## Teil 5 – Termine direkt in den Outlook-Kalender eintragen
+
+Damit Termine aus „HV-Aufbau“ sofort im Kalender von `kontakt@erlen-sales.de` stehen, braucht die App aus Teil 1 eine zweite Berechtigung. Dauer: ca. 2 Minuten, in Vercel ist nichts zu tun.
+
+**Schritt 1.** <https://entra.microsoft.com> öffnen, mit dem Administrator-Konto anmelden → **App-Registrierungen** → Reiter **Alle Anwendungen** → **ERLEN Portal**.
+
+**Schritt 2.** **API-Berechtigungen** → **+ Berechtigung hinzufügen** → **Microsoft Graph** → **Anwendungsberechtigungen** → `Calendars.ReadWrite` suchen, Haken setzen → **Berechtigungen hinzufügen**.
+
+**Schritt 3.** **Administratorzustimmung für … erteilen** → **Ja**.
+
+**Schritt 4.** Im Portal einen Termin eintragen. Die Meldung „im Outlook-Kalender eingetragen“ zeigt, dass es klappt. Kommt stattdessen eine E-Mail mit Kalenderdatei, bis zu eine Stunde warten und erneut versuchen.
+
+Soll ein anderer Kalender genutzt werden: in Vercel `MS_CALENDAR_USER` mit der Adresse dieses Postfachs anlegen und neu bereitstellen. Die Berechtigung gilt technisch für alle Kalender eurer Organisation; eingrenzen lässt sie sich wie „Mail.Send“ (siehe unten).
+
+---
+
 ## Häufige Fragen
 
 * **Ich finde „App-Registrierungen“ nicht / habe keine Rechte.** Dann ist dein Konto kein Administrator. Melde dich mit dem Konto an, mit dem ihr Microsoft 365 gekauft habt, oder frage die Person, die eure Microsoft-Lizenzen verwaltet.
