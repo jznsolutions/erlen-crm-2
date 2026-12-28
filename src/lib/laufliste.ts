@@ -5,10 +5,10 @@ export type LaufStatus = "offen" | "nicht_angetroffen" | "erneut" | "kein_intere
 
 export const LAUF_STATUS: Record<LaufStatus, { label: string; color: string }> = {
   offen: { label: "Offen", color: "#12b5ff" },
-  nicht_angetroffen: { label: "Nicht angetroffen", color: "#b06bff" },
+  nicht_angetroffen: { label: "Nicht angetroffen", color: "#8d96a6" },
   erneut: { label: "Erneut angehen", color: "#ffc400" },
   kein_interesse: { label: "Kein Interesse", color: "#ff3355" },
-  kein_potenzial: { label: "Kein Potenzial", color: "#7c8aa8" },
+  kein_potenzial: { label: "Kein Potenzial", color: "#b06f35" },
   vertrag: { label: "Vertrag", color: "#00e58a" },
 };
 
