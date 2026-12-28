@@ -120,3 +120,12 @@ export function berlinLocalToUtc(local: string): string {
   t = asUtc - offsetAt(t);
   return new Date(t).toISOString();
 }
+
+/** Begrüßung passend zur Uhrzeit in Deutschland: 5–11 Uhr Morgen, 11–18 Uhr Tag, sonst Abend. */
+export function tagesgruss(now: Date = new Date()): string {
+  // formatToParts statt format: "de-DE" liefert sonst "16 Uhr", und das ist keine Zahl.
+  const teile = new Intl.DateTimeFormat("de-DE", { hour: "numeric", hourCycle: "h23", timeZone: TIME_ZONE }).formatToParts(now);
+  const h = Number(teile.find((t) => t.type === "hour")?.value);
+  if (h >= 5 && h < 11) return "Guten Morgen";
+  return h >= 11 && h < 18 ? "Guten Tag" : "Guten Abend";
+}

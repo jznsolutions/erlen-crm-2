@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  addDays, daysBetweenInclusive, endOfMonth, endOfWeek, isIsoDate, periodRange, startOfWeek, todayBerlin,
+  addDays, daysBetweenInclusive, endOfMonth, endOfWeek, isIsoDate, periodRange, startOfWeek, tagesgruss, todayBerlin,
 } from "@/lib/dates";
 
 describe("Datumslogik (Europe/Berlin)", () => {
@@ -42,4 +42,17 @@ describe("berlinLocalToUtc", () => {
     expect(berlinLocalToUtc("2026-07-01T10:00")).toBe("2026-07-01T08:00:00.000Z");
     expect(berlinLocalToUtc("2026-12-01T10:00")).toBe("2026-12-01T09:00:00.000Z");
   });
+});
+
+describe("tagesgruss", () => {
+  it.each([
+    ["2026-12-28T03:59:00Z", "Guten Abend"],
+    ["2026-12-28T04:00:00Z", "Guten Morgen"],
+    ["2026-12-28T09:59:00Z", "Guten Morgen"],
+    ["2026-12-28T10:00:00Z", "Guten Tag"],
+    ["2026-12-28T16:59:00Z", "Guten Tag"],
+    ["2026-12-28T17:00:00Z", "Guten Abend"],
+    ["2026-12-27T23:00:00Z", "Guten Abend"],
+    ["2026-07-01T09:00:00Z", "Guten Tag"], // Sommerzeit: 11 Uhr
+  ])("%s → %s", (zeit, gruss) => expect(tagesgruss(new Date(zeit))).toBe(gruss));
 });

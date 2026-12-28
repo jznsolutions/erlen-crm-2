@@ -5,7 +5,7 @@ import { Megaphone } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { dashboardKind } from "@/lib/permissions";
-import { addDays, daysBetweenInclusive, isPeriodKey, PERIOD_LABELS, periodRange, startOfMonth, todayBerlin, type PeriodKey } from "@/lib/dates";
+import { addDays, daysBetweenInclusive, isPeriodKey, PERIOD_LABELS, periodRange, startOfMonth, tagesgruss, todayBerlin, type PeriodKey } from "@/lib/dates";
 import { getSetupStatus } from "@/lib/setup";
 import { OnboardingChecklist, type OnboardingItem } from "@/components/onboarding-checklist";
 import { getDaily, getProducts, getTargetProgress, getVisibleEmployees, getVisibleTeams } from "@/lib/queries";
@@ -28,11 +28,6 @@ import { getAreaContext } from "@/lib/areas";
 import { AreaSwitch } from "@/components/areas/area-switch";
 
 export const metadata: Metadata = { title: "Dashboard" };
-
-const greeting = () => {
-  const h = Number(new Intl.DateTimeFormat("de-DE", { hour: "numeric", hour12: false, timeZone: "Europe/Berlin" }).format(new Date()));
-  return h < 11 ? "Guten Morgen" : h < 18 ? "Guten Tag" : "Guten Abend";
-};
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const params = await searchParams;
@@ -136,7 +131,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   return (
     <div className="space-y-6">
       <DashboardHero
-        greeting={greeting()}
+        greeting={tagesgruss()}
         name={user.firstName}
         subtitle={`${user.role.name} · ${new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Berlin" }).format(new Date())}`}
         message={heroMessage}
