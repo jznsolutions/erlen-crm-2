@@ -225,7 +225,7 @@ export default function HomePage() {
               ))}
             </div>
             <div className="mt-4 grid grid-cols-4 gap-2 sm:gap-5">
-              {SITE.careerLevels.map((l) => <p key={l.title} className="text-center text-[0.62rem] font-bold uppercase tracking-[0.12em] text-white/60 sm:text-xs">{l.title}</p>)}
+              {SITE.careerLevels.map((l) => <p key={l.title} className="min-w-0 text-center text-[clamp(0.5rem,2.5vw,0.62rem)] leading-snug font-bold uppercase tracking-[0.02em] hyphens-manual text-white/60 sm:text-xs lg:tracking-[0.12em]">{l.label}</p>)}
             </div>
           </div>
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

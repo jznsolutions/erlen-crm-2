@@ -31,10 +31,11 @@ export const SITE = {
   // Karrierestufen (entsprechen den Rollen im Portal). income = optionaler Text, z. B. "ab 3.000 €" –
   // nur echte, belastbare Angaben eintragen. Ohne Angabe wird keine Zahl angezeigt.
   careerLevels: [
-    { title: "Vertriebspartner", text: "Du startest mit Training, Leitfäden und einem festen Ausbilder an deiner Seite.", income: null as string | null },
-    { title: "Ausbilder", text: "Du gibst dein Wissen weiter und begleitest neue Partner bei ihren ersten Erfolgen.", income: null as string | null },
-    { title: "Teamleiter", text: "Du führst ein eigenes Team, setzt Ziele und entwickelst Menschen weiter.", income: null as string | null },
-    { title: "Agenturleitung", text: "Du verantwortest Struktur, Wachstum und Ergebnisse auf Agenturebene.", income: null as string | null },
+    // label = title mit weichen Trennstellen, damit er unter schmalen Balken sauber umbricht
+    { title: "Vertriebspartner", label: "Vertriebs\u00ADpartner", text: "Du startest mit Training, Leitfäden und einem festen Ausbilder an deiner Seite.", income: null as string | null },
+    { title: "Ausbilder", label: "Aus\u00ADbilder", text: "Du gibst dein Wissen weiter und begleitest neue Partner bei ihren ersten Erfolgen.", income: null as string | null },
+    { title: "Teamleiter", label: "Team\u00ADleiter", text: "Du führst ein eigenes Team, setzt Ziele und entwickelst Menschen weiter.", income: null as string | null },
+    { title: "Agenturleitung", label: "Agentur\u00ADleitung", text: "Du verantwortest Struktur, Wachstum und Ergebnisse auf Agenturebene.", income: null as string | null },
   ],
 
   // Erfolgsgeschichten – NUR echte Geschichten mit Einverständnis der Person eintragen.
